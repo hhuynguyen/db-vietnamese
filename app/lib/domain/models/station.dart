@@ -1,12 +1,26 @@
 /// Một ga/điểm dừng. [id] có thể rỗng với ga mặc định (khi đó dùng tọa độ hoặc tra lại theo tên).
 class Station {
-  const Station({required this.name, this.id, this.city, this.lat, this.lon});
+  const Station({required this.name, this.id, this.city, this.lat, this.lon, this.isMyLocation = false});
+
+  /// Vị trí hiện tại của người dùng. Làm tròn 4 chữ số (~10 m): đủ để tìm đường đi bộ,
+  /// không gửi tọa độ quá chính xác và giúp bộ nhớ đệm trùng khóa hơn.
+  factory Station.myLocation(double lat, double lon) => Station(
+    name: myLocationName,
+    lat: double.parse(lat.toStringAsFixed(4)),
+    lon: double.parse(lon.toStringAsFixed(4)),
+    isMyLocation: true,
+  );
+
+  static const myLocationName = 'Vị trí hiện tại';
 
   final String name;
   final String? id;
   final String? city;
   final double? lat;
   final double? lon;
+
+  /// Điểm đi theo GPS (không phải ga): không lưu vào "ga quen thuộc"/"gần đây", không tra lại mã ga.
+  final bool isMyLocation;
 
   bool get hasCoordinates => lat != null && lon != null;
 
@@ -27,13 +41,20 @@ class Station {
   };
 
   /// Hai ga được coi là một nếu trùng tên (mã ga có thể đổi theo năm dữ liệu).
-  bool sameAs(Station other) => name.toLowerCase() == other.name.toLowerCase();
+  bool sameAs(Station other) => isMyLocation || other.isMyLocation
+      ? isMyLocation && other.isMyLocation && lat == other.lat && lon == other.lon
+      : name.toLowerCase() == other.name.toLowerCase();
 
   @override
-  bool operator ==(Object other) => other is Station && other.name == name && other.id == id;
+  bool operator ==(Object other) =>
+      other is Station &&
+      other.name == name &&
+      other.id == id &&
+      other.isMyLocation == isMyLocation &&
+      (!isMyLocation || (other.lat == lat && other.lon == lon));
 
   @override
-  int get hashCode => Object.hash(name, id);
+  int get hashCode => Object.hash(name, id, isMyLocation, isMyLocation ? lat : null, isMyLocation ? lon : null);
 
   @override
   String toString() => 'Station($name)';

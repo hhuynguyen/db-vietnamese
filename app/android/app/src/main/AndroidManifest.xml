@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Cần để gọi backend proxy (bản phát hành). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Chỉ dùng khi người dùng bấm "Dùng vị trí hiện tại" làm ga đi. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application
         android:label="BahnVN"
         android:name="${applicationName}"

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/location/location_service.dart';
 import '../../domain/models/station.dart';
 import '../../state/journey_search_controller.dart';
 import '../../state/settings_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'info_boxes.dart';
 import 'search_options.dart';
 import 'station_field.dart';
 
@@ -42,6 +44,7 @@ class SearchPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 StationField(label: 'Ga đi', labelDe: 'Abfahrt', station: search.from, onTap: onPickFrom),
+                if (search.canUseLocation) ...[const SizedBox(height: 10), _MyLocationButton(search: search)],
                 const SizedBox(height: 10),
                 Text('Chọn nhanh ga quen thuộc:', style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
                 const SizedBox(height: 8),
@@ -122,6 +125,56 @@ class SearchPanel extends StatelessWidget {
             style: t.titleLarge?.copyWith(color: Colors.white, letterSpacing: 0.3),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Nút lớn "Dùng vị trí hiện tại" + thông báo lỗi (kèm nút mở cài đặt nếu cần).
+class _MyLocationButton extends StatelessWidget {
+  const _MyLocationButton({required this.search});
+  final JourneySearchController search;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = search.from?.isMyLocation ?? false;
+    final err = search.locationError;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('use-my-location'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(Touch.primary),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            foregroundColor: AppColors.primary,
+            backgroundColor: active ? AppColors.primarySoft : AppColors.surface,
+            side: const BorderSide(color: AppColors.primary, width: 1.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: search.locating ? null : search.useCurrentLocation,
+          icon: search.locating
+              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
+              : Icon(active ? Icons.my_location : Icons.location_searching, size: iconSize(context, 26)),
+          label: Text(
+            search.locating
+                ? 'Đang tìm vị trí của bạn…'
+                : active
+                ? 'Đang dùng vị trí hiện tại (bấm để cập nhật)'
+                : 'Dùng vị trí hiện tại',
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (err != null) ...[
+          const SizedBox(height: 10),
+          MessageBox(
+            message: err.message,
+            icon: Icons.location_off,
+            onRetry: err.fix == LocationFix.none ? null : search.openLocationFix,
+            actionIcon: Icons.settings,
+            actionLabel: err.fix == LocationFix.openLocationSettings ? 'Mở cài đặt Vị trí' : 'Mở cài đặt ứng dụng',
+          ),
+        ],
       ],
     );
   }

@@ -97,7 +97,26 @@ function stop(s) {
   };
 }
 
-export function normalizeLeg(leg) {
+/** Tên mặc định cho điểm theo tọa độ (MOTIS đặt tên "START"/"END"). */
+export const DEFAULT_PLACE_LABELS = { START: 'Điểm xuất phát', END: 'Điểm đến' };
+
+/** Đổi "START"/"END" của điểm tọa độ (không có stopId) thành tên dễ hiểu, ví dụ "Vị trí hiện tại". */
+export function placeName(p, labels = DEFAULT_PLACE_LABELS) {
+  const name = p?.name;
+  if (p?.stopId || (name !== 'START' && name !== 'END')) return name;
+  return labels[name] || DEFAULT_PLACE_LABELS[name];
+}
+
+/** Nhãn cho điểm đầu/cuối theo tọa độ; tên quá dài hoặc rỗng thì dùng mặc định. */
+export function placeLabels({ fromName, toName } = {}) {
+  const clean = (v) => (typeof v === 'string' && v.trim() && v.trim().length <= 80 ? v.trim() : null);
+  return {
+    START: clean(fromName) ?? DEFAULT_PLACE_LABELS.START,
+    END: clean(toName) ?? DEFAULT_PLACE_LABELS.END,
+  };
+}
+
+export function normalizeLeg(leg, labels = DEFAULT_PLACE_LABELS) {
   const isWalk = leg.mode === 'WALK';
   const from = leg.from ?? {};
   const to = leg.to ?? {};
@@ -107,7 +126,7 @@ export function normalizeLeg(leg) {
     modeLabel: modeLabel(leg.mode),
     durationMin: Math.round((leg.duration ?? 0) / 60),
     from: {
-      name: from.name,
+      name: placeName(from, labels),
       stopId: from.stopId ?? null,
       parentId: from.parentId ?? null,
       lat: from.lat,
@@ -116,7 +135,7 @@ export function normalizeLeg(leg) {
       ...trackInfo(from),
     },
     to: {
-      name: to.name,
+      name: placeName(to, labels),
       stopId: to.stopId ?? null,
       parentId: to.parentId ?? null,
       lat: to.lat,
@@ -172,8 +191,8 @@ export function computeTransfers(legs) {
   return out;
 }
 
-export function normalizeItinerary(it) {
-  const legs = (it.legs ?? []).map(normalizeLeg);
+export function normalizeItinerary(it, labels = DEFAULT_PLACE_LABELS) {
+  const legs = (it.legs ?? []).map((l) => normalizeLeg(l, labels));
   const transit = legs.filter((l) => l.kind === 'transit');
   const first = transit[0] ?? legs[0];
   const last = transit[transit.length - 1] ?? legs[legs.length - 1];
@@ -208,11 +227,13 @@ export function normalizeItinerary(it) {
   };
 }
 
-export function normalizePlan(raw) {
+/** names: { fromName, toName } – tên hiển thị khi ga đi/ga đến là tọa độ (ví dụ vị trí hiện tại). */
+export function normalizePlan(raw, names = {}) {
+  const labels = placeLabels(names);
   return {
-    from: raw.from?.name ?? null,
-    to: raw.to?.name ?? null,
-    journeys: (raw.itineraries ?? []).map(normalizeItinerary),
+    from: raw.from ? placeName(raw.from, labels) ?? null : null,
+    to: raw.to ? placeName(raw.to, labels) ?? null : null,
+    journeys: (raw.itineraries ?? []).map((it) => normalizeItinerary(it, labels)),
     laterCursor: raw.nextPageCursor ?? null,
     earlierCursor: raw.previousPageCursor ?? null,
   };

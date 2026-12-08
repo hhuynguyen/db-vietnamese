@@ -48,12 +48,14 @@ class SettingsController extends ChangeNotifier {
   bool isFavorite(Station s) => _favorites.any((f) => f.sameAs(s));
 
   Future<void> toggleFavorite(Station s) async {
+    if (s.isMyLocation) return; // tọa độ thay đổi theo chỗ đứng, không lưu làm ga quen thuộc
     _favorites = isFavorite(s) ? _favorites.where((f) => !f.sameAs(s)).toList() : [..._favorites, s].take(8).toList();
     notifyListeners();
     await _store.setFavorites(_favorites);
   }
 
   Future<void> rememberRecent(Station s) async {
+    if (s.isMyLocation) return;
     _recent = [s, ..._recent.where((r) => !r.sameAs(s))].take(5).toList();
     notifyListeners();
     await _store.setRecent(_recent);

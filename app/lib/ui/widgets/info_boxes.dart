@@ -42,10 +42,21 @@ class SourceFooter extends StatelessWidget {
 
 /// Hộp thông báo lỗi/ghi chú với nút thử lại tùy chọn.
 class MessageBox extends StatelessWidget {
-  const MessageBox({super.key, required this.message, this.onRetry, this.icon = Icons.wifi_off});
+  const MessageBox({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.icon = Icons.wifi_off,
+    this.actionLabel = 'Thử lại',
+    this.actionIcon = Icons.refresh,
+  });
   final String message;
   final VoidCallback? onRetry;
   final IconData icon;
+
+  /// Chữ và biểu tượng của nút dưới thông báo (mặc định "Thử lại").
+  final String actionLabel;
+  final IconData actionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -84,8 +95,8 @@ class MessageBox extends StatelessWidget {
                   backgroundColor: AppColors.surface,
                 ),
                 onPressed: onRetry,
-                icon: Icon(Icons.refresh, size: iconSize(context, 26)),
-                label: const Text('Thử lại'),
+                icon: Icon(actionIcon, size: iconSize(context, 26)),
+                label: Text(actionLabel),
               ),
             ],
           ],

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/api/proxy_api_client.dart';
+import '../data/location/location_service.dart';
 import '../data/repositories/journey_repository.dart';
 import '../domain/models/journey.dart';
 import '../domain/models/station.dart';
@@ -8,7 +9,7 @@ import '../domain/models/transit_group.dart';
 
 /// Tra lại mã ga cho các ga mặc định chỉ có tên + tọa độ.
 Future<Station> resolveStation(JourneyRepository repo, Station s) async {
-  if (s.id != null) return s;
+  if (s.id != null || s.isMyLocation) return s;
   try {
     final found = await repo.searchStations(s.name);
     return found.firstWhere((f) => f.sameAs(s), orElse: () => found.isNotEmpty && !s.hasCoordinates ? found.first : s);
@@ -21,8 +22,18 @@ const _unexpected = 'Đã có lỗi khi đọc dữ liệu chuyến tàu. Bác/C
 
 /// Trạng thái màn hình tra cứu chính.
 class JourneySearchController extends ChangeNotifier {
-  JourneySearchController(this._repo);
+  JourneySearchController(this._repo, {this._location});
   final JourneyRepository _repo;
+  final LocationService? _location;
+
+  /// Có thể dùng vị trí hiện tại làm ga đi không (tắt trong một số bài kiểm thử).
+  bool get canUseLocation => _location != null;
+
+  /// Đang chờ GPS.
+  bool locating = false;
+
+  /// Lỗi vị trí (tiếng Việt) và cách sửa, hiện ngay dưới nút "Dùng vị trí hiện tại".
+  LocationException? locationError;
 
   Station? from;
   Station? to;
@@ -47,7 +58,40 @@ class JourneySearchController extends ChangeNotifier {
 
   void setFrom(Station s) {
     from = s;
+    locationError = null;
     notifyListeners();
+  }
+
+  /// "Dùng vị trí hiện tại": hỏi quyền, chờ GPS rồi đặt làm ga đi.
+  Future<void> useCurrentLocation() async {
+    final service = _location;
+    if (service == null || locating) return;
+    locating = true;
+    locationError = null;
+    notifyListeners();
+    try {
+      final here = await service.currentStation();
+      if (!isNearGermany(here.lat!, here.lon!)) {
+        locationError = const LocationException(locationOutsideMessage);
+      } else {
+        from = here;
+        // Đang hiện vị trí hiện tại ở ga đến (sau khi đổi chiều): bỏ để không trùng nhau.
+        if (to?.isMyLocation ?? false) to = null;
+      }
+    } on LocationException catch (e) {
+      locationError = e;
+    } catch (_) {
+      locationError = const LocationException(locationTimeoutMessage);
+    } finally {
+      locating = false;
+      notifyListeners();
+    }
+  }
+
+  /// Mở cài đặt vị trí / cài đặt ứng dụng theo gợi ý của lỗi hiện tại.
+  Future<void> openLocationFix() async {
+    final fix = locationError?.fix ?? LocationFix.none;
+    if (fix != LocationFix.none) await _location?.openSettings(fix);
   }
 
   void setTo(Station s) {

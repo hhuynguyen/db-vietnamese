@@ -4,6 +4,7 @@
 //   GET /api/stations?q=<tên ga>
 //   GET /api/journeys?from=<id>&to=<id>[&fromLat&fromLon&toLat&toLon][&time=ISO][&arriveBy=1][&cursor=...]
 //       [&modes=fast,regional,local]  (fast = ICE/IC/EC, regional = RE/RB/S-Bahn, local = U-Bahn/Tram/Bus)
+//       [&fromName&toName]  tên hiển thị cho điểm theo tọa độ, ví dụ "Vị trí hiện tại" (không gửi đi Transitous)
 import http from 'node:http';
 import { geocode, plan, UpstreamError, APP_URL, userAgent } from './transitous.js';
 import { normalizePlan, normalizeStation } from './normalize.js';
@@ -111,7 +112,7 @@ async function handleJourneys(url, res, deps) {
       raw = await deps.plan({ ...args, fromPlace: fromCoord ?? fromPlace, toPlace: toCoord ?? toPlace, cursor: undefined });
     } else throw e;
   }
-  const result = normalizePlan(raw);
+  const result = normalizePlan(raw, { fromName: p.get('fromName'), toName: p.get('toName') });
   send(res, 200, { ...result, source: SOURCE, disclaimer: DISCLAIMER, fetchedAt: new Date().toISOString() });
 }
 

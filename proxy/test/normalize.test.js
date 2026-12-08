@@ -125,3 +125,38 @@ test('màu tuyến: chuẩn hóa mã hex, bỏ giá trị sai', async () => {
   assert.equal(hexColor('xyz'), null);
   assert.equal(hexColor(undefined), null);
 });
+
+test('điểm theo tọa độ: "START"/"END" đổi thành tên dễ hiểu', () => {
+  const coord = (name) => ({ name, lat: 51.48, lon: 7.22 });
+  const raw = {
+    from: coord('START'),
+    to: stop('Köln Hbf'),
+    itineraries: [
+      {
+        ...delayedItinerary(),
+        legs: [
+          {
+            mode: 'WALK',
+            duration: 300,
+            distance: 350,
+            startTime: '2026-12-08T12:55:00Z',
+            endTime: '2026-12-08T13:00:00Z',
+            from: coord('START'),
+            to: stop('Frankfurt (Main) Hbf'),
+          },
+          ...delayedItinerary().legs,
+        ],
+      },
+    ],
+  };
+  const r = normalizePlan(raw, { fromName: 'Vị trí hiện tại' });
+  assert.equal(r.from, 'Vị trí hiện tại');
+  assert.equal(r.journeys[0].legs[0].from.name, 'Vị trí hiện tại');
+  assert.equal(r.journeys[0].legs[0].to.name, 'Frankfurt (Main) Hbf');
+  // Không có tên gửi kèm: dùng tên mặc định, không bao giờ hiện "START"/"END".
+  const plain = normalizePlan({ ...raw, to: coord('END') });
+  assert.equal(plain.from, 'Điểm xuất phát');
+  assert.equal(plain.to, 'Điểm đến');
+  // Ga thật tên "START" (có stopId) giữ nguyên.
+  assert.equal(normalizePlan({ from: stop('START'), itineraries: [] }).from, 'START');
+});

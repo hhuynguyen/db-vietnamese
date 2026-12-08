@@ -45,7 +45,9 @@ void main() {
 
           final settings = await makeSettings({'font_level': level.index});
           final repo = FakeRepo();
-          await tester.pumpWidget(TauDucApp(repo: repo, settings: settings, tickets: makeTickets()));
+          await tester.pumpWidget(
+            TauDucApp(repo: repo, settings: settings, tickets: makeTickets(), location: FakeLocationService()),
+          );
           await tester.pumpAndSettle();
 
           expect(find.text('A++'), findsOneWidget);

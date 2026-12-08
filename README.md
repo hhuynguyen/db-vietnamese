@@ -18,6 +18,7 @@ VietnameseDB/
    ├─ lib/data/repositories/   JourneyRepository (proxy) + DemoJourneyRepository (dữ liệu mẫu)
    ├─ lib/data/local/          Lưu cỡ chữ, ga quen thuộc, ga gần đây (shared_preferences)
    ├─ lib/data/tickets/        Lưu vé: danh sách + ảnh vé trong thư mục riêng của app
+   ├─ lib/data/location/       Vị trí hiện tại làm ga đi (geolocator), lỗi quyền/GPS bằng tiếng Việt
    ├─ lib/core/app_info.dart   Tên app, phiên bản, User-Agent, link nguồn dữ liệu
    ├─ lib/domain/models/       Station, Journey, Leg, Transfer, TimePoint, TransitGroup, Ticket
    ├─ lib/domain/vi_text.dart  Câu chữ tiếng Việt + thuật ngữ Đức
@@ -70,7 +71,7 @@ curl "http://localhost:8787/api/stations?q=ga%20trung%20tam%20Koeln"
 |---|---|
 | `GET /health` | Kiểm tra proxy |
 | `GET /api/stations?q=` | Gợi ý ga (tối đa 8, chỉ ở Đức, bỏ trùng tên) |
-| `GET /api/journeys?from=&to=` | Lộ trình. Thêm `fromLat/fromLon/toLat/toLon` (dự phòng khi mã ga đổi), `time` (ISO), `cursor` (chuyến muộn hơn) |
+| `GET /api/journeys?from=&to=` | Lộ trình. Thêm `fromLat/fromLon/toLat/toLon` (dự phòng khi mã ga đổi), `time` (ISO), `cursor` (chuyến muộn hơn), `fromName/toName` (tên hiển thị cho điểm tọa độ, ví dụ "Vị trí hiện tại"; không gửi tới Transitous) |
 
 Biến môi trường: `PORT` (mặc định 8787), `HOST` (0.0.0.0), `TRANSITOUS_APP_URL`.
 Proxy chỉ gọi `https://api.transitous.org/api/`, gửi `User-Agent: BahnVN/1.0.0 (link mã nguồn)`,
@@ -171,6 +172,9 @@ Kiểm thử thủ công trên điện thoại (nên làm ngoài trời):
 - Khi chữ lớn: tên ga dài xuống dòng (không cắt "…"), hai nút trên thẻ xếp dọc, biểu tượng phóng theo chữ.
 - Font hệ thống (Roboto trên Android) vì hỗ trợ đầy đủ dấu tiếng Việt và ký tự ä/ö/ü/ß.
 - Bản web bật sẵn cây semantics để trình đọc màn hình đọc được nhãn tiếng Việt.
+- Nút "Dùng vị trí hiện tại" ngay dưới ô Ga đi: chỉ hỏi quyền vị trí khi bấm. Tọa độ làm tròn ~10 m,
+  không lưu vào ga quen thuộc/gần đây. Lộ trình bắt đầu bằng đoạn đi bộ tới ga gần nhất.
+  GPS tắt / bị từ chối quyền / ở ngoài nước Đức đều có thông báo tiếng Việt và nút mở Cài đặt.
 
 ## 6. Nguồn dữ liệu & miễn trừ trách nhiệm
 

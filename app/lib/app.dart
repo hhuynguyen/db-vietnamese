@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/location/location_service.dart';
 import 'data/repositories/journey_repository.dart';
 import 'state/journey_search_controller.dart';
 import 'state/settings_controller.dart';
@@ -11,8 +12,11 @@ import 'ui/theme/app_theme.dart';
 const maxTextScale = 2.2;
 
 class TauDucApp extends StatefulWidget {
-  const TauDucApp({super.key, required this.repo, required this.settings, required this.tickets});
+  const TauDucApp({super.key, required this.repo, required this.settings, required this.tickets, this.location});
   final JourneyRepository repo;
+
+  /// null: ẩn nút "Dùng vị trí hiện tại".
+  final LocationService? location;
   final SettingsController settings;
   final TicketsController tickets;
 
@@ -21,7 +25,7 @@ class TauDucApp extends StatefulWidget {
 }
 
 class _TauDucAppState extends State<TauDucApp> {
-  late final JourneySearchController _search = JourneySearchController(widget.repo);
+  late final JourneySearchController _search = JourneySearchController(widget.repo, location: widget.location);
 
   @override
   void dispose() {

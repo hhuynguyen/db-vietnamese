@@ -80,7 +80,9 @@ void main() {
         ];
       final tickets = TicketsController(store);
       await tickets.load();
-      await tester.pumpWidget(TauDucApp(repo: FakeRepo(), settings: settings, tickets: tickets));
+      await tester.pumpWidget(
+        TauDucApp(repo: FakeRepo(), settings: settings, tickets: tickets, location: FakeLocationService()),
+      );
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_1_home.png'));
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'data/api/proxy_api_client.dart';
 import 'data/local/preferences_store.dart';
+import 'data/location/location_service.dart';
 import 'data/repositories/demo_journey_repository.dart';
 import 'data/repositories/journey_repository.dart';
 import 'data/tickets/ticket_store.dart';
@@ -22,5 +23,5 @@ Future<void> main() async {
   final settings = SettingsController(store);
   final JourneyRepository repo = demoMode ? DemoJourneyRepository() : ProxyJourneyRepository(ProxyApiClient());
   final tickets = TicketsController(await LocalTicketStore.open())..load();
-  runApp(TauDucApp(repo: repo, settings: settings, tickets: tickets));
+  runApp(TauDucApp(repo: repo, settings: settings, tickets: tickets, location: const GeolocatorLocationService()));
 }

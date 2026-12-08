@@ -66,7 +66,11 @@ class StationField extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Row(
                     children: [
-                      Icon(Icons.place_outlined, size: big ? 26 : iconSize(context, 26), color: AppColors.ink),
+                      Icon(
+                        s?.isMyLocation ?? false ? Icons.my_location : Icons.place_outlined,
+                        size: big ? 26 : iconSize(context, 26),
+                        color: AppColors.ink,
+                      ),
                       const SizedBox(width: 12),
                       // Expanded + xuống dòng tự nhiên: "Frankfurt (Main) Flughafen Fernbahnhof" hiện đủ.
                       Expanded(

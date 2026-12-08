@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tau_duc/data/local/preferences_store.dart';
+import 'package:tau_duc/data/location/location_service.dart';
 import 'package:tau_duc/data/repositories/journey_repository.dart';
 import 'package:tau_duc/data/tickets/ticket_store.dart';
 import 'package:tau_duc/domain/models/journey.dart';
@@ -18,12 +19,17 @@ Map<String, dynamic> loadFixture() =>
 class FakeRepo implements JourneyRepository {
   int journeyCalls = 0;
   Set<TransitGroup> lastModes = const {};
+  Station? lastFrom;
+  int stationSearches = 0;
 
   @override
-  Future<List<Station>> searchStations(String query) async => [
-    Station(name: 'Frankfurt (Main) Flughafen Fernbahnhof', id: 'ffm-air', city: 'Frankfurt am Main'),
-    Station(name: query, id: 'id-$query'),
-  ];
+  Future<List<Station>> searchStations(String query) async {
+    stationSearches++;
+    return [
+      Station(name: 'Frankfurt (Main) Flughafen Fernbahnhof', id: 'ffm-air', city: 'Frankfurt am Main'),
+      Station(name: query, id: 'id-$query'),
+    ];
+  }
 
   @override
   Future<JourneyResult> findJourneys({
@@ -35,6 +41,7 @@ class FakeRepo implements JourneyRepository {
   }) async {
     journeyCalls++;
     lastModes = modes;
+    lastFrom = from;
     return JourneyResult.fromJson(loadFixture());
   }
 }
@@ -66,3 +73,27 @@ class FakeTicketStore implements TicketStore {
 }
 
 TicketsController makeTickets() => TicketsController(FakeTicketStore());
+
+/// GPS giả: trả vị trí cố định (mặc định gần Bochum Hbf) hoặc ném lỗi cho sẵn.
+class FakeLocationService implements LocationService {
+  FakeLocationService({this.lat = 51.478456, this.lon = 7.223512, this.error});
+  double lat;
+  double lon;
+  LocationException? error;
+  int calls = 0;
+  final opened = <LocationFix>[];
+
+  @override
+  Future<Station> currentStation() async {
+    calls++;
+    final e = error;
+    if (e != null) throw e;
+    return Station.myLocation(lat, lon);
+  }
+
+  @override
+  Future<bool> openSettings(LocationFix fix) async {
+    opened.add(fix);
+    return true;
+  }
+}

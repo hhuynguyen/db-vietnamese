@@ -61,6 +61,22 @@ test('mã ga cũ bị từ chối thì thử lại bằng tọa độ', async ()
   });
 });
 
+test('vị trí hiện tại: gửi tọa độ cho Transitous, tên chỉ dùng để hiển thị', async () => {
+  const calls = [];
+  const plan = async (args) => {
+    calls.push(args);
+    return { ...realPlan, from: { name: 'START', lat: 51.48, lon: 7.22 } };
+  };
+  await withServer({ geocode: async () => [], plan }, async (base) => {
+    const name = encodeURIComponent('Vị trí hiện tại');
+    const res = await fetch(`${base}/api/journeys?fromLat=51.4818&fromLon=7.2162&fromName=${name}&to=b`);
+    assert.equal(res.status, 200);
+    assert.equal(calls[0].fromPlace, '51.4818,7.2162');
+    assert.ok(!JSON.stringify(calls[0]).includes('Vị trí'));
+    assert.equal((await res.json()).from, 'Vị trí hiện tại');
+  });
+});
+
 test('GET /api/stations lọc ga, bỏ trùng tên, chuyển tên tiếng Việt', async () => {
   let asked;
   const geocode = async (q) => {
