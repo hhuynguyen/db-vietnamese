@@ -32,10 +32,7 @@ class AboutScreen extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
-                AppInfo.name,
-                style: t.headlineSmall?.copyWith(color: AppColors.primary),
-              ),
+              child: Text(AppInfo.name, style: t.headlineSmall?.copyWith(color: AppColors.primary)),
             ),
             const SizedBox(height: 6),
             Text('Ứng dụng phi thương mại, mã nguồn mở. Phiên bản ${AppInfo.version}.', style: t.bodyLarge),

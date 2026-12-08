@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'adaptive_button_row.dart';
 import 'status_chip.dart';
+import 'timeline.dart';
 import 'transfer_warning.dart';
 
 /// Thẻ một chuyến: Giờ đi – Giờ đến – Thời gian – Số lần đổi tàu – Trạng thái trễ/ray.
@@ -68,10 +69,11 @@ class JourneyCard extends StatelessWidget {
             ),
             if (!cancelled && j.departure.isDelayed) _delayLine(context, 'Giờ đi', j.departure),
             if (!cancelled && j.arrival.isDelayed) _delayLine(context, 'Giờ đến', j.arrival),
+            const SizedBox(height: 12),
+            LineBar(legs: j.legs),
             const SizedBox(height: 10),
             _InfoLine(icon: Icons.schedule, text: 'Thời gian đi: ${durationText(j.durationMin)}'),
             _InfoLine(icon: Icons.transfer_within_a_station, text: transfersText(j.transfersCount)),
-            if (j.lines.isNotEmpty) _InfoLine(icon: Icons.train, text: j.lines.join('  →  ')),
             if (cancelled) ...[
               const SizedBox(height: 12),
               AlertPanel(

@@ -1,0 +1,179 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/models/journey.dart';
+import '../../domain/vi_text.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/line_style.dart';
+import 'status_chip.dart';
+import 'timeline.dart';
+
+/// Một chặng tàu trên dòng thời gian: ga lên → (tuyến, hướng, thông báo, trạm giữa) → ga xuống.
+class LegTimeline extends StatefulWidget {
+  const LegTimeline({super.key, required this.leg});
+  final Leg leg;
+
+  @override
+  State<LegTimeline> createState() => _LegTimelineState();
+}
+
+class _LegTimelineState extends State<LegTimeline> {
+  bool _showStops = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final leg = widget.leg;
+    final color = lineStyleFor(leg).background;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Ga lên tàu
+        TimelineRow(
+          node: RailNode.start,
+          bottomColor: color,
+          bottomGap: 10,
+          time: TimelineTime(point: leg.from.time, cancelled: leg.cancelled),
+          content: _StationLine(point: leg.from),
+        ),
+        // Thân chặng: thời gian đi, tuyến, hướng, thông báo, nút trạm giữa
+        TimelineRow(
+          topColor: color,
+          bottomColor: color,
+          time: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(durationText(leg.durationMin), style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+          ),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LineBadge(leg: leg),
+              const SizedBox(height: 6),
+              if (leg.headsign != null) Text('Hướng ${leg.headsign}', style: t.bodyLarge),
+              Text(leg.modeLabel, style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+              if (leg.cancelled) ...[
+                const SizedBox(height: 8),
+                const StatusChip(
+                  tone: ChipTone.danger,
+                  solid: true,
+                  icon: Icons.cancel,
+                  text: 'Hủy chuyến (Zugausfall)',
+                ),
+              ],
+              for (final a in leg.alerts) ...[const SizedBox(height: 10), _AlertText(text: a)],
+              if (leg.stops.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                  onPressed: () => setState(() => _showStops = !_showStops),
+                  icon: Icon(_showStops ? Icons.expand_less : Icons.expand_more, size: 28),
+                  label: Text(_showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_showStops)
+          for (final s in leg.stops)
+            TimelineRow(
+              node: RailNode.stop,
+              topColor: color,
+              bottomColor: color,
+              bottomGap: 10,
+              time: TimelineTime(point: s.time),
+              content: Text(
+                s.cancelled ? '${s.name} – không dừng (Halt entfällt)' : s.name,
+                style: t.bodyLarge?.copyWith(color: s.cancelled ? AppColors.danger : null),
+              ),
+            ),
+        // Ga xuống tàu
+        TimelineRow(
+          node: RailNode.end,
+          topColor: color,
+          time: TimelineTime(point: leg.to.time, cancelled: leg.cancelled),
+          content: _StationLine(point: leg.to),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tên ga (đậm) với ô đường ray ở bên phải; tên dài thì ô đường ray xuống dòng, không cắt chữ.
+class _StationLine extends StatelessWidget {
+  const _StationLine({required this.point});
+  final StopPoint point;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 6,
+          children: [
+            Text(point.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            TrackBadge(point: point),
+          ],
+        ),
+        if (point.trackChanged) ...[
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerLeft, child: trackChangeChip(point)),
+        ],
+        if (point.time.isDelayed) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Trễ ${point.time.delayMin} phút (Verspätung)',
+            style: t.bodyMedium?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Thông báo của hãng vận tải (thường bằng tiếng Đức): chữ đỏ sẫm kèm biểu tượng.
+class _AlertText extends StatelessWidget {
+  const _AlertText({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.dangerSoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.danger, width: 1.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error, color: AppColors.danger, size: iconSize(context, 24)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Thông báo của hãng tàu (tiếng Đức):',
+                  style: t.bodyMedium?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w800),
+                ),
+                Text(text, style: t.bodyMedium?.copyWith(color: AppColors.danger)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip báo đổi đường ray (Gleiswechsel).
+Widget trackChangeChip(StopPoint p) =>
+    StatusChip(tone: ChipTone.change, text: 'Đổi đường ray: ${p.track} thay vì ${p.plannedTrack} (Gleiswechsel)');

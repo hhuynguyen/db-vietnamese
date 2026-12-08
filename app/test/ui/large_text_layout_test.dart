@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tau_duc/app.dart';
 import 'package:tau_duc/state/settings_controller.dart';
+import 'package:tau_duc/ui/screens/journey_detail_screen.dart';
 
 import '../support/fakes.dart';
 
@@ -88,7 +89,18 @@ void main() {
           await tapVisible(tester, find.text('Chi tiết').first);
           await tester.pumpAndSettle();
           expect(find.text('Chi tiết lộ trình'), findsOneWidget);
+          final detailList = find
+              .descendant(of: find.byType(JourneyDetailScreen), matching: find.byType(Scrollable))
+              .first;
+          for (var i = 0; i < 40 && !_found(find.textContaining('Gleiswechsel')); i++) {
+            await tester.drag(detailList, const Offset(0, -150));
+            await tester.pump();
+          }
           expect(find.textContaining('Gleiswechsel'), findsWidgets);
+          for (var i = 0; i < 40 && !_found(find.textContaining('trạm dừng ở giữa')); i++) {
+            await tester.drag(detailList, const Offset(0, -150));
+            await tester.pump();
+          }
           await tapVisible(tester, find.textContaining('trạm dừng ở giữa').first);
           await tester.pumpAndSettle();
           await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));

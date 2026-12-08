@@ -7,10 +7,12 @@ import '../navigation.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/info_boxes.dart';
-import '../widgets/status_chip.dart';
+import '../widgets/leg_timeline.dart';
+import '../widgets/timeline.dart';
 import '../widgets/transfer_warning.dart';
 
-/// Chi tiết một lộ trình: từng chặng tàu, đường ray, các lần đổi tàu và danh sách trạm dừng.
+/// Chi tiết một lộ trình dạng dòng thời gian (Reiseplan):
+/// giờ bên trái, đường nối màu tuyến ở giữa, ga + đường ray bên phải.
 class JourneyDetailScreen extends StatelessWidget {
   const JourneyDetailScreen({
     super.key,
@@ -29,46 +31,28 @@ class JourneyDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final j = journey;
-    final children = <Widget>[
-      Text('${j.departure.actualText} → ${j.arrival.actualText}', style: t.headlineMedium),
-      const SizedBox(height: 4),
-      Text('${durationText(j.durationMin)} · ${transfersText(j.transfersCount)}', style: t.bodyLarge),
-      const SizedBox(height: 16),
-    ];
+    final cancelled = j.status == JourneyStatus.cancelled;
 
-    if (j.status == JourneyStatus.cancelled) {
-      children.addAll([
-        AlertPanel(
-          severe: true,
-          message: 'Chuyến này bị hủy (Zugausfall). Vui lòng chọn chuyến khác.',
-          onFindAlternative: () => nav.openAlternative(context, j, null, from: from, to: to),
-        ),
-        const SizedBox(height: 16),
-      ]);
-    }
-
+    final rows = <Widget>[];
     var transferIndex = 0;
-    final transitLegs = j.legs.where((l) => !l.isWalk).toList();
-    for (var i = 0; i < j.legs.length; i++) {
-      final leg = j.legs[i];
+    var transitSeen = 0;
+    for (final leg in j.legs) {
       if (leg.isWalk) {
-        children.add(_WalkRow(leg: leg));
+        if (leg.durationMin > 0) rows.add(WalkRow(leg: leg));
         continue;
       }
-      final idx = transitLegs.indexOf(leg);
-      if (idx > 0 && transferIndex < j.transfers.length) {
+      if (transitSeen > 0 && transferIndex < j.transfers.length) {
         final tr = j.transfers[transferIndex++];
-        children.add(
-          _TransferBlock(
+        rows.add(
+          TransferRow(
             transfer: tr,
             onFindAlternative: () => nav.openAlternative(context, j, tr, from: from, to: to),
           ),
         );
       }
-      children.add(_LegCard(leg: leg));
-      children.add(const SizedBox(height: 12));
+      transitSeen++;
+      rows.add(LegTimeline(leg: leg));
     }
-    children.add(const SourceFooter());
 
     return Scaffold(
       appBar: AppBar(
@@ -84,97 +68,76 @@ class JourneyDetailScreen extends StatelessWidget {
         title: Text('Chi tiết lộ trình', style: t.headlineSmall),
       ),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: children),
-      ),
-    );
-  }
-}
-
-class _LegCard extends StatefulWidget {
-  const _LegCard({required this.leg});
-  final Leg leg;
-
-  @override
-  State<_LegCard> createState() => _LegCardState();
-}
-
-class _LegCardState extends State<_LegCard> {
-  bool _showStops = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final leg = widget.leg;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.train, size: 30, color: AppColors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(leg.line ?? leg.modeLabel, style: t.titleLarge),
-                      Text(leg.modeLabel, style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
-                      if (leg.headsign != null) Text('Hướng đi: ${leg.headsign}', style: t.bodyLarge),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (leg.cancelled) ...[
-              const SizedBox(height: 10),
-              const StatusChip(tone: ChipTone.danger, solid: true, icon: Icons.cancel, text: 'Hủy chuyến (Zugausfall)'),
-            ],
-            const SizedBox(height: 12),
-            _StopLine(label: 'Lên tàu', point: leg.from),
-            const Divider(height: 24),
-            _StopLine(label: 'Xuống tàu', point: leg.to),
-            for (final a in leg.alerts) ...[
-              const SizedBox(height: 10),
-              Text('Thông báo: $a', style: t.bodyMedium?.copyWith(color: AppColors.change)),
-            ],
-            if (leg.stops.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: () => setState(() => _showStops = !_showStops),
-                icon: Icon(_showStops ? Icons.expand_less : Icons.expand_more, size: 28),
-                label: Text(_showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa'),
-              ),
-              if (_showStops)
-                for (final s in leg.stops)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8, left: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${j.departure.actualText} – ${j.arrival.actualText}',
+                      style: t.headlineMedium?.copyWith(color: j.departure.isDelayed ? AppColors.danger : null),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('${durationText(j.durationMin)} · ${transfersText(j.transfersCount)}', style: t.bodyLarge),
+                    const SizedBox(height: 12),
+                    LineBar(legs: j.legs),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
                       children: [
-                        SizedBox(
-                          // Cột giờ rộng theo cỡ chữ để "14:44" không bị ngắt dòng khi chữ rất lớn.
-                          width: MediaQuery.textScalerOf(context).scale(17) * 3.6 + 8,
-                          child: Text(
-                            s.time.actualText,
-                            style: t.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: s.time.isDelayed ? AppColors.danger : AppColors.ink,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            s.cancelled ? '${s.name} – không dừng (Halt entfällt)' : s.name,
-                            style: t.bodyLarge?.copyWith(color: s.cancelled ? AppColors.danger : null),
-                          ),
-                        ),
+                        Text(j.legs.first.from.name, style: t.bodyMedium),
+                        Text(j.legs.last.to.name, style: t.bodyMedium),
                       ],
                     ),
-                  ),
+                    if (j.departure.isDelayed && !cancelled) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Giờ đi: ${delayDetailText(j.departure)}',
+                        style: t.bodyLarge?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (cancelled) ...[
+              const SizedBox(height: 12),
+              AlertPanel(
+                severe: true,
+                message: 'Chuyến này bị hủy (Zugausfall). Vui lòng chọn chuyến khác.',
+                onFindAlternative: () => nav.openAlternative(context, j, null, from: from, to: to),
+              ),
             ],
+            const SizedBox(height: 20),
+            Semantics(
+              header: true,
+              child: Text.rich(
+                const TextSpan(
+                  children: [
+                    TextSpan(text: 'Lộ trình'),
+                    TextSpan(
+                      text: ' (Reiseplan)',
+                      style: TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+                style: t.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 14, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const SourceFooter(),
           ],
         ),
       ),
@@ -182,92 +145,63 @@ class _LegCardState extends State<_LegCard> {
   }
 }
 
-class _StopLine extends StatelessWidget {
-  const _StopLine({required this.label, required this.point});
-  final String label;
-  final StopPoint point;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final p = point.time;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$label lúc ${p.actualText}',
-          style: t.titleMedium?.copyWith(color: p.isDelayed ? AppColors.danger : AppColors.ink),
-        ),
-        if (p.isDelayed)
-          Text(
-            delayDetailText(p),
-            style: t.bodyLarge?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
-          ),
-        Text(point.name, style: t.bodyLarge),
-        const SizedBox(height: 6),
-        if (point.trackChanged)
-          StatusChip(
-            tone: ChipTone.change,
-            text: 'Đổi đường ray: ${point.track} thay vì ${point.plannedTrack} (Gleiswechsel)',
-          )
-        else if (point.track != null)
-          StatusChip(tone: ChipTone.neutral, icon: Icons.signpost, text: trackText(point.track)),
-      ],
-    );
-  }
-}
-
-class _TransferBlock extends StatelessWidget {
-  const _TransferBlock({required this.transfer, required this.onFindAlternative});
+/// Đổi tàu giữa hai chặng: báo gấp (khung vàng/đỏ) hoặc một dòng "Đổi tàu – có N phút".
+class TransferRow extends StatelessWidget {
+  const TransferRow({super.key, required this.transfer, required this.onFindAlternative});
   final Transfer transfer;
   final VoidCallback onFindAlternative;
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final tr = transfer;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: tr.needsAttention
+    return TimelineRow(
+      dashed: true,
+      topColor: AppColors.outline,
+      bottomColor: AppColors.outline,
+      content: tr.needsAttention
           ? TransferWarning(transfer: tr, onFindAlternative: onFindAlternative)
-          : Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.transfer_within_a_station, size: 28, color: AppColors.primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Đổi tàu tại ${tr.station} (Umstieg) – có ${tr.minutes} phút',
-                      style: t.bodyLarge?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
-                    ),
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.transfer_within_a_station, size: iconSize(context, 26), color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Đổi tàu (Umstieg) – có ${tr.minutes} phút',
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
 }
 
-class _WalkRow extends StatelessWidget {
-  const _WalkRow({required this.leg});
+/// Chặng đi bộ: đường nét đứt màu xám.
+class WalkRow extends StatelessWidget {
+  const WalkRow({super.key, required this.leg});
   final Leg leg;
 
   @override
   Widget build(BuildContext context) {
-    if (leg.durationMin <= 0) return const SizedBox.shrink();
     final dist = leg.distanceM != null && leg.distanceM! > 0 ? ' (${leg.distanceM} m)' : '';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
-      child: Row(
+    return TimelineRow(
+      dashed: true,
+      topColor: AppColors.outline,
+      bottomColor: AppColors.outline,
+      time: Text(
+        durationText(leg.durationMin),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+      ),
+      content: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.directions_walk, size: 28, color: AppColors.inkMuted),
-          const SizedBox(width: 10),
+          Icon(Icons.directions_walk, size: iconSize(context, 26), color: AppColors.inkMuted),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Đi bộ ${durationText(leg.durationMin)}$dist đến ${leg.to.name}',
+              leg.from.name == leg.to.name ? 'Đi bộ$dist sang đường ray khác' : 'Đi bộ$dist đến ${leg.to.name}',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
             ),
           ),

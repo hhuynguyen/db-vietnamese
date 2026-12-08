@@ -80,6 +80,12 @@ function lineName(leg) {
   return short || display || modeLabel(leg.mode);
 }
 
+/** Màu tuyến từ GTFS ("408335" -> "#408335"); null nếu thiếu hoặc sai định dạng. */
+export function hexColor(v) {
+  const h = typeof v === 'string' ? v.trim().replace(/^#/, '') : '';
+  return /^[0-9a-fA-F]{6}$/.test(h) ? `#${h.toUpperCase()}` : null;
+}
+
 function stop(s) {
   return {
     name: s.name,
@@ -123,6 +129,8 @@ export function normalizeLeg(leg) {
   return {
     ...base,
     line: lineName(leg),
+    color: hexColor(leg.routeColor),
+    textColor: hexColor(leg.routeTextColor),
     headsign: leg.headsign ?? null,
     agency: leg.agencyName || null,
     realtime: Boolean(leg.realTime),

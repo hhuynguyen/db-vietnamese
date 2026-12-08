@@ -90,6 +90,8 @@ class Leg {
     required this.from,
     required this.to,
     this.line,
+    this.color,
+    this.textColor,
     this.headsign,
     this.agency,
     this.realtime = false,
@@ -106,6 +108,10 @@ class Leg {
   final StopPoint from;
   final StopPoint to;
   final String? line;
+
+  /// Màu tuyến dạng "#408335" (từ dữ liệu hãng vận tải), có thể không có.
+  final String? color;
+  final String? textColor;
   final String? headsign;
   final String? agency;
   final bool realtime;
@@ -124,6 +130,8 @@ class Leg {
     from: StopPoint.fromJson(j['from'] as Map<String, dynamic>),
     to: StopPoint.fromJson(j['to'] as Map<String, dynamic>),
     line: j['line'] as String?,
+    color: j['color'] as String?,
+    textColor: j['textColor'] as String?,
     headsign: j['headsign'] as String?,
     agency: j['agency'] as String?,
     realtime: j['realtime'] == true,

@@ -87,6 +87,8 @@
       "trackChanged": false
      },
      "line": "ICE 1005",
+     "color": null,
+     "textColor": null,
      "headsign": "Nürnberg Hbf",
      "agency": null,
      "realtime": true,
@@ -117,7 +119,9 @@
        "cancelled": false
       }
      ],
-     "alerts": []
+     "alerts": [
+      "Bauarbeiten zwischen Würzburg Hbf und Nürnberg Hbf. Es kann zu Verspätungen kommen."
+     ]
     },
     {
      "kind": "walk",
@@ -204,6 +208,8 @@
       "trackChanged": false
      },
      "line": "RE 50",
+     "color": null,
+     "textColor": null,
      "headsign": "Garmisch-Partenkirchen",
      "agency": null,
      "realtime": true,
@@ -288,6 +294,8 @@
       "trackChanged": false
      },
      "line": "RB 16",
+     "color": null,
+     "textColor": null,
      "headsign": "Regensburg Hbf",
      "agency": null,
      "realtime": true,
@@ -414,6 +422,8 @@
       "trackChanged": false
      },
      "line": "RB86",
+     "color": "#77AED2",
+     "textColor": "#FFFFFF",
      "headsign": "Dinkelscherben",
      "agency": "Arverio Bayern GmbH",
      "realtime": true,
@@ -685,6 +695,8 @@
       "trackChanged": false
      },
      "line": "ICE 990",
+     "color": null,
+     "textColor": null,
      "headsign": "Frankfurt (Main) Hauptbahnhof",
      "agency": "DB Fernverkehr AG",
      "realtime": true,
@@ -772,9 +784,9 @@
  "earlierCursor": "EARLIER|1796755980",
  "source": {
   "name": "Transitous",
-  "url": "https://transitous.org",
-  "text": "Dữ liệu giao thông: Transitous (transitous.org) – tổng hợp từ dữ liệu mở của các hãng vận tải và DELFI. Bản đồ/địa danh: © OpenStreetMap contributors."
+  "url": "https://transitous.org/sources/",
+  "text": "Nguồn dữ liệu lịch trình: Transitous (https://transitous.org/sources/). Dữ liệu bản đồ & đường đi bộ © OpenStreetMap contributors."
  },
- "disclaimer": "Giờ tàu, đường ray và tình trạng trễ có thể thay đổi bất cứ lúc nào. Vui lòng luôn kiểm tra lại bảng điện tử và loa thông báo tại ga. Ứng dụng không chịu trách nhiệm cho việc lỡ chuyến do dữ liệu chậm cập nhật.",
+ "disclaimer": "Thông tin chuyến tàu được cập nhật từ dữ liệu mở, vui lòng đối chiếu bảng điện tử tại ga thực tế.",
  "fetchedAt": "2026-12-08T13:00:00Z"
 }

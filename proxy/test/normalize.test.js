@@ -116,3 +116,12 @@ test('gợi ý tên ga tiếng Việt/không dấu sang tiếng Đức', () => {
   assert.equal(toGermanQuery('sân bay Frankfurt'), 'Flughafen Frankfurt');
   assert.equal(toGermanQuery('  Berlin   Hbf '), 'Berlin Hbf');
 });
+
+test('màu tuyến: chuẩn hóa mã hex, bỏ giá trị sai', async () => {
+  const { hexColor } = await import('../src/normalize.js');
+  assert.equal(hexColor('408335'), '#408335');
+  assert.equal(hexColor('#ff0000'), '#FF0000');
+  assert.equal(hexColor(''), null);
+  assert.equal(hexColor('xyz'), null);
+  assert.equal(hexColor(undefined), null);
+});

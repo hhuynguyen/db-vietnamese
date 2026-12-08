@@ -22,3 +22,6 @@ key.properties
 
 # Ảnh so sánh khi test ảnh chụp màn hình hỏng
 app/test/visual/failures/
+
+# IDE
+.idea/
