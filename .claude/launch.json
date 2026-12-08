@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "tau-duc-web", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8080", "--bind", "127.0.0.1", "--directory", "app/build/web"], "port": 8080 },
+    { "name": "tau-duc-proxy", "runtimeExecutable": "node", "runtimeArgs": ["proxy/src/server.js"], "port": 8787 }
+  ]
+}

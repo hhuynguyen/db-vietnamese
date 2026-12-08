@@ -1,0 +1,185 @@
+# BahnVN – tra cứu tàu & giao thông công cộng ở Đức cho người lớn tuổi
+
+Ứng dụng phi thương mại, mã nguồn mở. Hai tab: **Tra Tàu** và **Vé Của Tôi** (lưu ảnh vé / mã QR ngay trên máy).
+
+App Flutter (ưu tiên Android, sẵn sàng mở rộng iOS) 100% tiếng Việt, kèm thuật ngữ tiếng Đức để đối chiếu tại ga.
+Dữ liệu lấy từ [Transitous](https://transitous.org) qua một backend proxy Node.js nhỏ gọn.
+
+```
+VietnameseDB/
+├─ proxy/                      Backend proxy (Node.js ≥ 20, không cần thư viện ngoài)
+│  ├─ src/transitous.js        Gọi Transitous: User-Agent `BahnVN/1.0.0 (link)`, chỉ api.transitous.org, đệm 60 giây
+│  ├─ src/normalize.js         Chuẩn hóa: giờ dự kiến/thực tế, phút trễ, Gleis, Umstieg, chuyển tàu gấp < 5 phút
+│  ├─ src/aliases.js           Gợi ý tên ga: "ga trung tâm Munich" -> "München Hbf", "Koeln" -> "Köln"
+│  ├─ src/server.js            HTTP API + thông báo lỗi tiếng Việt
+│  └─ test/                    Test (node --test) + dữ liệu Transitous thật
+└─ app/                        App Flutter
+   ├─ lib/data/api/            ProxyApiClient – tầng mạng duy nhất, lỗi tiếng Việt
+   ├─ lib/data/repositories/   JourneyRepository (proxy) + DemoJourneyRepository (dữ liệu mẫu)
+   ├─ lib/data/local/          Lưu cỡ chữ, ga quen thuộc, ga gần đây (shared_preferences)
+   ├─ lib/data/tickets/        Lưu vé: danh sách + ảnh vé trong thư mục riêng của app
+   ├─ lib/core/app_info.dart   Tên app, phiên bản, User-Agent, link nguồn dữ liệu
+   ├─ lib/domain/models/       Station, Journey, Leg, Transfer, TimePoint, TransitGroup, Ticket
+   ├─ lib/domain/vi_text.dart  Câu chữ tiếng Việt + thuật ngữ Đức
+   ├─ lib/state/               SettingsController, JourneySearchController, AlternativesController, TicketsController
+   ├─ lib/ui/screens/          Khung 2 tab, tra cứu, chọn ga, chi tiết, lộ trình thay thế, vé, Thông tin ứng dụng
+   ├─ lib/ui/widgets/          Thẻ chuyến, cảnh báo, nút A-/A+/A++, ô chọn ga…
+   ├─ lib/ui/theme/            Màu tương phản cao, cỡ chữ gốc 18sp, vùng chạm 48–56dp
+   └─ test/                    Test mô hình, độ tương phản, tràn chữ, ảnh chụp màn hình
+```
+
+Tầng `data` + `domain` + `state` không phụ thuộc Android; khi làm iOS chỉ cần `flutter create --platforms ios .`
+(đã tạo sẵn thư mục `ios/`) và build trên máy Mac.
+
+## 1. Cài đặt
+
+| Thành phần | Phiên bản đã kiểm thử |
+|---|---|
+| Node.js | 22.14 |
+| Flutter | 3.50.2 (Dart 3.14.2) |
+| JDK cho Android | 21 (Eclipse Adoptium) |
+| Android SDK | cmdline-tools + platform-tools; Gradle tự tải platform/build-tools khi build |
+
+Nếu cài Flutter/Android SDK theo đường dẫn khác, sửa lại cho phù hợp:
+
+```powershell
+flutter config --jdk-dir="C:\Program Files\Eclipse Adoptium\jdk-21.0.6.7-hotspot" --android-sdk="D:\android-sdk"
+```
+
+Ghi chú Windows:
+- sdkmanager bản mới dùng tên gói dạng `ndk/28.2.13676358`, `platforms/android-36`, `build-tools/36.0.0` (không còn dấu `;`).
+  Gradle cần NDK này; nếu báo "sdkmanager did not install NDK", cài tay bằng tên gói mới.
+- `android/gradle.properties` đã đặt `kotlin.incremental=false` để tránh lỗi
+  "Could not close incremental caches" khi dự án và pub cache nằm ở hai ổ đĩa khác nhau.
+
+## 2. Chạy backend proxy
+
+```powershell
+cd proxy
+$env:TRANSITOUS_APP_URL = "https://github.com/hhuynguyen/db-vietnamese"   # link mã nguồn, gửi kèm User-Agent
+npm start
+```
+
+Proxy chạy ở `http://localhost:8787`. Kiểm tra nhanh:
+
+```powershell
+curl "http://localhost:8787/api/stations?q=ga%20trung%20tam%20Koeln"
+```
+
+| Endpoint | Ý nghĩa |
+|---|---|
+| `GET /health` | Kiểm tra proxy |
+| `GET /api/stations?q=` | Gợi ý ga (tối đa 8, chỉ ở Đức, bỏ trùng tên) |
+| `GET /api/journeys?from=&to=` | Lộ trình. Thêm `fromLat/fromLon/toLat/toLon` (dự phòng khi mã ga đổi), `time` (ISO), `cursor` (chuyến muộn hơn) |
+
+Biến môi trường: `PORT` (mặc định 8787), `HOST` (0.0.0.0), `TRANSITOUS_APP_URL`.
+Proxy chỉ gọi `https://api.transitous.org/api/`, gửi `User-Agent: BahnVN/1.0.0 (link mã nguồn)`,
+giới hạn 30 yêu cầu/phút mỗi IP và đệm kết quả (ga 6 giờ, lộ trình 60 giây) để không gây tải cho Transitous.
+Tham số `modes=fast,regional,local` lọc loại tàu.
+
+## 3. Chạy app Flutter (Android)
+
+```powershell
+cd app
+flutter pub get
+```
+
+**Máy ảo Android** (proxy chạy trên cùng máy tính, máy ảo gọi qua `10.0.2.2`):
+
+```powershell
+flutter run
+```
+
+**Điện thoại thật cùng mạng Wi-Fi** (thay bằng IP máy tính của bạn):
+
+```powershell
+flutter run --dart-define=PROXY_URL=http://192.168.1.20:8787
+```
+
+**Không cần mạng – dữ liệu mẫu** (có đủ trạng thái: trễ, đổi đường ray, chuyển tàu gấp, hủy chuyến):
+
+```powershell
+flutter run --dart-define=DEMO=true
+```
+
+Build APK (đặt link mã nguồn hiện trong User-Agent và màn hình Thông tin):
+
+```powershell
+flutter build apk --debug --dart-define=APP_SOURCE_URL=https://github.com/hhuynguyen/db-vietnamese
+```
+
+Icon app (Android, iOS, web) tạo từ logo BahnVN, chỉ phần biểu tượng, không có chữ.
+
+Bản debug cho phép HTTP thường (chỉ để thử với proxy trên máy tính). Bản phát hành (`flutter build apk --release`)
+chỉ nên gọi proxy qua HTTPS: `--dart-define=PROXY_URL=https://proxy-cua-ban.example`.
+
+Xem nhanh trên trình duyệt (dùng để kiểm tra giao diện):
+
+```powershell
+flutter build web --dart-define=DEMO=true
+python -m http.server 8080 --directory build/web
+```
+
+## 4. Kiểm thử từng bước
+
+```powershell
+cd proxy
+npm test
+```
+
+17 test: User-Agent, khóa URL, đệm 60 giây, tính trễ/đổi ray/chuyển tàu gấp, hủy chuyến, dữ liệu Transitous thật, gợi ý tên ga tiếng Việt, lỗi mạng, dự phòng tọa độ.
+
+```powershell
+cd app
+flutter analyze
+flutter test
+```
+
+- `test/domain/` – đọc dữ liệu proxy, câu chữ tiếng Việt.
+- `test/ui/contrast_test.dart` – mọi cặp chữ/nền quan trọng ≥ 7:1 (WCAG AAA), viền ô nhập ≥ 3:1.
+- `test/ui/large_text_layout_test.dart` – cả luồng tra cứu → chi tiết → lộ trình thay thế ở A-, A+, A++ × cỡ chữ hệ thống
+  100%/130% × màn hình 360dp và 412dp; test hỏng nếu có chữ bị tràn.
+- `test/ui/tickets_test.dart` – hạn vé, thêm/xóa vé, thanh điều hướng, màn hình Thông tin.
+- `test/visual/` – ảnh chụp màn hình (tra cứu, kết quả, chi tiết, vé, thông tin) với font Roboto thật ở 3 cỡ chữ (`test/visual/goldens/*.png`).
+  Cập nhật ảnh sau khi đổi giao diện có chủ đích: `flutter test test/visual --update-goldens`.
+
+Khi đổi `proxy/src/normalize.js`, tạo lại dữ liệu mẫu cho app:
+
+```powershell
+cd proxy
+npm run fixture
+Copy-Item ..\app\test\fixtures\journeys.json ..\app\assets\demo\journeys.json
+```
+
+Kiểm thử thủ công trên điện thoại (nên làm ngoài trời):
+1. Bấm A++ → thoát app → mở lại: cỡ chữ vẫn là A++.
+2. Gõ "ga trung tam Koeln" → thấy "Köln Hbf".
+3. Chọn nhanh ga đi → Đổi chiều → hai ga đổi chỗ.
+4. Chọn Ngày Giờ → chọn ngày trên lịch → chọn giờ → ô hiện ngày giờ đã chọn.
+5. Vé Của Tôi → Thêm Vé Mới → Chụp ảnh vé → LƯU VÉ → Mở Sáng Màn Hình: màn hình sáng tối đa, thoát ra trở lại như cũ.
+6. Nút (i) trên thanh tiêu đề → Thông tin ứng dụng → bấm link transitous.org/sources mở trình duyệt.
+7. Tắt mạng → TÌM CHUYẾN TÀU → thấy thông báo tiếng Việt và nút "Thử lại".
+8. Chế độ DEMO: thẻ đầu có "Trễ 12 phút (Verspätung)", "Đổi đường ray: 7 thay vì 4 (Gleiswechsel)",
+   khung vàng "Chuyển tàu gấp…" và nút "Tìm lộ trình thay thế"; thẻ thứ hai là "Hủy chuyến (Zugausfall)".
+
+## 5. Thiết kế cho người U60
+
+- Chữ gốc 18sp (giờ tàu 34sp); A-/A+/A++ = ×1,0 / ×1,25 / ×1,5, nhân với cỡ chữ hệ thống, tối đa ×2,2.
+- Nút chính cao 56–64dp, nút phụ ≥ 48dp, khoảng cách ≥ 12dp. Không có thao tác vuốt ẩn; mọi thứ là nút có chữ.
+- Trạng thái luôn có biểu tượng + chữ, không chỉ dựa vào màu: xanh lá đậm = đúng giờ, đỏ đậm = trễ/hủy,
+  nâu cam = đổi đường ray, khung vàng viền cam = chuyển tàu gấp.
+- Khi chữ lớn: tên ga dài xuống dòng (không cắt "…"), hai nút trên thẻ xếp dọc, biểu tượng phóng theo chữ.
+- Font hệ thống (Roboto trên Android) vì hỗ trợ đầy đủ dấu tiếng Việt và ký tự ä/ö/ü/ß.
+- Bản web bật sẵn cây semantics để trình đọc màn hình đọc được nhãn tiếng Việt.
+
+## 6. Nguồn dữ liệu & miễn trừ trách nhiệm
+
+Dữ liệu giao thông: Transitous (transitous.org), tổng hợp từ dữ liệu mở của các hãng vận tải và DELFI;
+địa danh © OpenStreetMap contributors. App hiển thị nguồn và lời miễn trừ ở cuối mỗi danh sách kết quả:
+giờ tàu, đường ray và tình trạng trễ có thể thay đổi bất cứ lúc nào – luôn kiểm tra lại bảng điện tử và loa thông báo tại ga.
+
+Màn hình **Thông tin ứng dụng** (nút (i) trên thanh tiêu đề) ghi rõ: app phi thương mại, mã nguồn mở; link
+https://transitous.org/sources/; "Dữ liệu bản đồ & đường đi bộ © OpenStreetMap contributors"; và lời miễn trừ trách nhiệm.
+
+Transitous là dịch vụ cộng đồng miễn phí: hãy giữ lượng truy vấn thấp, đặt `TRANSITOUS_APP_URL`
+và đọc điều khoản sử dụng tại transitous.org trước khi phát hành rộng rãi.

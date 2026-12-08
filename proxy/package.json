@@ -1,0 +1,15 @@
+{
+  "name": "tau-duc-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend proxy gọn nhẹ giữa app Flutter BahnVN và Transitous API",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "fixture": "node scripts/make-flutter-fixture.mjs"
+  }
+}

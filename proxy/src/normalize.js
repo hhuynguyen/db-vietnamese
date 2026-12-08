@@ -1,0 +1,223 @@
+// Chuẩn hóa dữ liệu thô của Transitous (MOTIS) thành dạng gọn cho người U60.
+// Mọi giờ được trả về cả dạng ISO (UTC) lẫn chuỗi "HH:mm" theo giờ Đức (Europe/Berlin).
+
+export const TIGHT_TRANSFER_MIN = 5;
+
+const TZ = 'Europe/Berlin';
+const hhmm = new Intl.DateTimeFormat('de-DE', {
+  timeZone: TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+export function berlinTime(iso) {
+  if (!iso) return null;
+  return hhmm.format(new Date(iso));
+}
+
+export function berlinDate(iso) {
+  if (!iso) return null;
+  return dayFmt.format(new Date(iso));
+}
+
+function minutesBetween(a, b) {
+  return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
+}
+
+/** Thời điểm: giờ dự kiến theo lịch, giờ thực tế/dự báo, số phút trễ. */
+export function timePoint(planned, actual, hasRealtime) {
+  const p = planned ?? actual ?? null;
+  const a = actual ?? planned ?? null;
+  const delay = p && a ? minutesBetween(p, a) : 0;
+  return {
+    planned: p,
+    actual: a,
+    plannedText: berlinTime(p),
+    actualText: berlinTime(a),
+    delayMin: delay,
+    realtime: Boolean(hasRealtime),
+  };
+}
+
+function trackInfo(place) {
+  const track = place?.track || null;
+  const planned = place?.scheduledTrack || null;
+  return {
+    track: track ?? planned,
+    plannedTrack: planned ?? track,
+    trackChanged: Boolean(track && planned && track !== planned),
+  };
+}
+
+const MODE_LABEL = {
+  HIGHSPEED_RAIL: 'Tàu cao tốc',
+  LONG_DISTANCE: 'Tàu đường dài',
+  NIGHT_RAIL: 'Tàu đêm',
+  REGIONAL_FAST_RAIL: 'Tàu vùng nhanh',
+  REGIONAL_RAIL: 'Tàu vùng',
+  RAIL: 'Tàu hỏa',
+  SUBURBAN: 'Tàu S-Bahn',
+  SUBWAY: 'Tàu điện ngầm (U-Bahn)',
+  METRO: 'Tàu điện ngầm (U-Bahn)',
+  TRAM: 'Tàu điện (Tram)',
+  BUS: 'Xe buýt (Bus)',
+  COACH: 'Xe khách đường dài',
+  FERRY: 'Phà',
+  WALK: 'Đi bộ',
+};
+
+export function modeLabel(mode) {
+  return MODE_LABEL[mode] ?? 'Phương tiện công cộng';
+}
+
+function lineName(leg) {
+  const short = leg.routeShortName?.trim();
+  const display = leg.displayName?.trim();
+  // ICE/IC thường chỉ có số trong routeShortName ("11"), displayName rõ hơn.
+  if (display && (!short || /^\d+$/.test(short))) return display.replace(/\s*\(\d+\)$/, '') || display;
+  return short || display || modeLabel(leg.mode);
+}
+
+function stop(s) {
+  return {
+    name: s.name,
+    stopId: s.stopId ?? null,
+    arrival: s.arrival || s.scheduledArrival ? timePoint(s.scheduledArrival, s.arrival, true) : null,
+    departure: s.departure || s.scheduledDeparture ? timePoint(s.scheduledDeparture, s.departure, true) : null,
+    ...trackInfo(s),
+    cancelled: Boolean(s.cancelled),
+  };
+}
+
+export function normalizeLeg(leg) {
+  const isWalk = leg.mode === 'WALK';
+  const from = leg.from ?? {};
+  const to = leg.to ?? {};
+  const base = {
+    kind: isWalk ? 'walk' : 'transit',
+    mode: leg.mode,
+    modeLabel: modeLabel(leg.mode),
+    durationMin: Math.round((leg.duration ?? 0) / 60),
+    from: {
+      name: from.name,
+      stopId: from.stopId ?? null,
+      parentId: from.parentId ?? null,
+      lat: from.lat,
+      lon: from.lon,
+      time: timePoint(leg.scheduledStartTime ?? from.scheduledDeparture, leg.startTime ?? from.departure, leg.realTime),
+      ...trackInfo(from),
+    },
+    to: {
+      name: to.name,
+      stopId: to.stopId ?? null,
+      parentId: to.parentId ?? null,
+      lat: to.lat,
+      lon: to.lon,
+      time: timePoint(leg.scheduledEndTime ?? to.scheduledArrival, leg.endTime ?? to.arrival, leg.realTime),
+      ...trackInfo(to),
+    },
+  };
+  if (isWalk) return { ...base, distanceM: Math.round(leg.distance ?? 0) };
+  return {
+    ...base,
+    line: lineName(leg),
+    headsign: leg.headsign ?? null,
+    agency: leg.agencyName || null,
+    realtime: Boolean(leg.realTime),
+    cancelled: Boolean(leg.cancelled || from.cancelled || to.cancelled),
+    stops: (leg.intermediateStops ?? []).map(stop),
+    alerts: (leg.alerts ?? [])
+      .map((a) => a.headerText || a.descriptionText)
+      .filter(Boolean)
+      .slice(0, 3),
+  };
+}
+
+/** Thời gian đổi tàu giữa các chặng có phương tiện (bỏ qua chặng đi bộ ở giữa). */
+export function computeTransfers(legs) {
+  const transit = legs.filter((l) => l.kind === 'transit');
+  const out = [];
+  for (let i = 0; i < transit.length - 1; i++) {
+    const arrive = transit[i];
+    const depart = transit[i + 1];
+    const minutes = minutesBetween(arrive.to.time.actual, depart.from.time.actual);
+    const plannedMinutes = minutesBetween(arrive.to.time.planned, depart.from.time.planned);
+    const missed = minutes < 0 || depart.cancelled || arrive.cancelled;
+    out.push({
+      station: depart.from.name,
+      stationId: depart.from.parentId ?? depart.from.stopId,
+      lat: depart.from.lat,
+      lon: depart.from.lon,
+      arriveActual: arrive.to.time.actual,
+      arriveTrack: arrive.to.track,
+      departTrack: depart.from.track,
+      departTrackChanged: depart.from.trackChanged,
+      nextLine: depart.line,
+      minutes,
+      plannedMinutes,
+      tight: !missed && minutes < TIGHT_TRANSFER_MIN,
+      missed,
+    });
+  }
+  return out;
+}
+
+export function normalizeItinerary(it) {
+  const legs = (it.legs ?? []).map(normalizeLeg);
+  const transit = legs.filter((l) => l.kind === 'transit');
+  const first = transit[0] ?? legs[0];
+  const last = transit[transit.length - 1] ?? legs[legs.length - 1];
+  const departure = first ? first.from.time : timePoint(it.startTime, it.startTime, false);
+  const arrival = last ? last.to.time : timePoint(it.endTime, it.endTime, false);
+  const transfers = computeTransfers(legs);
+  const cancelled = transit.some((l) => l.cancelled);
+  const trackChanged = transit.some((l) => l.from.trackChanged || l.to.trackChanged);
+  const maxDelay = Math.max(0, departure.delayMin, arrival.delayMin);
+  let status = 'onTime';
+  if (cancelled) status = 'cancelled';
+  else if (transfers.some((t) => t.missed)) status = 'missedTransfer';
+  else if (maxDelay >= 1) status = 'delayed';
+
+  return {
+    id: it.id ?? `${it.startTime}-${it.endTime}`,
+    departure,
+    arrival,
+    // Tổng thời gian tính từ khi lên phương tiện đầu tiên đến khi xuống phương tiện cuối.
+    durationMin: minutesBetween(departure.actual, arrival.actual),
+    totalDurationMin: Math.round((it.duration ?? 0) / 60),
+    transfersCount: Math.max(0, transit.length - 1),
+    status,
+    hasRealtime: transit.some((l) => l.realtime),
+    trackChanged,
+    tightTransfer: transfers.some((t) => t.tight),
+    transfers,
+    legs,
+    lines: transit.map((l) => l.line),
+    startTime: it.startTime,
+    endTime: it.endTime,
+  };
+}
+
+export function normalizePlan(raw) {
+  return {
+    from: raw.from?.name ?? null,
+    to: raw.to?.name ?? null,
+    journeys: (raw.itineraries ?? []).map(normalizeItinerary),
+    laterCursor: raw.nextPageCursor ?? null,
+    earlierCursor: raw.previousPageCursor ?? null,
+  };
+}
+
+export function normalizeStation(s) {
+  const city = (s.areas ?? []).find((a) => a.default)?.name ?? null;
+  return {
+    id: s.id,
+    name: s.name,
+    city,
+    lat: s.lat,
+    lon: s.lon,
+    country: s.country ?? null,
+  };
+}

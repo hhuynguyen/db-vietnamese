@@ -1,0 +1,780 @@
+{
+ "from": "München Hauptbahnhof",
+ "to": "END",
+ "journeys": [
+  {
+   "id": "demo-delayed",
+   "departure": {
+    "planned": "2026-12-08T13:00:00Z",
+    "actual": "2026-12-08T13:12:00Z",
+    "plannedText": "14:00",
+    "actualText": "14:12",
+    "delayMin": 12,
+    "realtime": true
+   },
+   "arrival": {
+    "planned": "2026-12-08T15:40:00Z",
+    "actual": "2026-12-08T15:40:00Z",
+    "plannedText": "16:40",
+    "actualText": "16:40",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "durationMin": 148,
+   "totalDurationMin": 150,
+   "transfersCount": 1,
+   "status": "delayed",
+   "hasRealtime": true,
+   "trackChanged": true,
+   "tightTransfer": true,
+   "transfers": [
+    {
+     "station": "Nürnberg Hbf",
+     "stationId": "Nürnberg Hbf",
+     "lat": 50,
+     "lon": 9,
+     "arriveActual": "2026-12-08T14:12:00Z",
+     "arriveTrack": "5",
+     "departTrack": "12",
+     "departTrackChanged": false,
+     "nextLine": "RE 50",
+     "minutes": 3,
+     "plannedMinutes": 15,
+     "tight": true,
+     "missed": false
+    }
+   ],
+   "legs": [
+    {
+     "kind": "transit",
+     "mode": "HIGHSPEED_RAIL",
+     "modeLabel": "Tàu cao tốc",
+     "durationMin": 60,
+     "from": {
+      "name": "Frankfurt (Main) Flughafen Fernbahnhof",
+      "stopId": "Frankfurt (Main) Flughafen Fernbahnhof",
+      "parentId": "Frankfurt (Main) Flughafen Fernbahnhof",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T13:00:00Z",
+       "actual": "2026-12-08T13:12:00Z",
+       "plannedText": "14:00",
+       "actualText": "14:12",
+       "delayMin": 12,
+       "realtime": true
+      },
+      "track": "7",
+      "plannedTrack": "4",
+      "trackChanged": true
+     },
+     "to": {
+      "name": "Nürnberg Hbf",
+      "stopId": "Nürnberg Hbf",
+      "parentId": "Nürnberg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T14:00:00Z",
+       "actual": "2026-12-08T14:12:00Z",
+       "plannedText": "15:00",
+       "actualText": "15:12",
+       "delayMin": 12,
+       "realtime": true
+      },
+      "track": "5",
+      "plannedTrack": "5",
+      "trackChanged": false
+     },
+     "line": "ICE 1005",
+     "headsign": "Nürnberg Hbf",
+     "agency": null,
+     "realtime": true,
+     "cancelled": false,
+     "stops": [
+      {
+       "name": "Würzburg Hbf",
+       "stopId": "Würzburg Hbf",
+       "arrival": {
+        "planned": "2026-12-08T13:30:00Z",
+        "actual": "2026-12-08T13:42:00Z",
+        "plannedText": "14:30",
+        "actualText": "14:42",
+        "delayMin": 12,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T13:32:00Z",
+        "actual": "2026-12-08T13:44:00Z",
+        "plannedText": "14:32",
+        "actualText": "14:44",
+        "delayMin": 12,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      }
+     ],
+     "alerts": []
+    },
+    {
+     "kind": "walk",
+     "mode": "WALK",
+     "modeLabel": "Đi bộ",
+     "durationMin": 2,
+     "from": {
+      "name": "Nürnberg Hbf",
+      "stopId": "Nürnberg Hbf",
+      "parentId": "Nürnberg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T14:12:00Z",
+       "actual": "2026-12-08T14:12:00Z",
+       "plannedText": "15:12",
+       "actualText": "15:12",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "to": {
+      "name": "Nürnberg Hbf",
+      "stopId": "Nürnberg Hbf",
+      "parentId": "Nürnberg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T14:14:00Z",
+       "actual": "2026-12-08T14:14:00Z",
+       "plannedText": "15:14",
+       "actualText": "15:14",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "distanceM": 140
+    },
+    {
+     "kind": "transit",
+     "mode": "REGIONAL_RAIL",
+     "modeLabel": "Tàu vùng",
+     "durationMin": 85,
+     "from": {
+      "name": "Nürnberg Hbf",
+      "stopId": "Nürnberg Hbf",
+      "parentId": "Nürnberg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T14:15:00Z",
+       "actual": "2026-12-08T14:15:00Z",
+       "plannedText": "15:15",
+       "actualText": "15:15",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": "12",
+      "plannedTrack": "12",
+      "trackChanged": false
+     },
+     "to": {
+      "name": "Garmisch-Partenkirchen",
+      "stopId": "Garmisch-Partenkirchen",
+      "parentId": "Garmisch-Partenkirchen",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T15:40:00Z",
+       "actual": "2026-12-08T15:40:00Z",
+       "plannedText": "16:40",
+       "actualText": "16:40",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "line": "RE 50",
+     "headsign": "Garmisch-Partenkirchen",
+     "agency": null,
+     "realtime": true,
+     "cancelled": false,
+     "stops": [],
+     "alerts": []
+    }
+   ],
+   "lines": [
+    "ICE 1005",
+    "RE 50"
+   ],
+   "startTime": "2026-12-08T13:12:00Z",
+   "endTime": "2026-12-08T15:40:00Z"
+  },
+  {
+   "id": "demo-cancelled",
+   "departure": {
+    "planned": "2026-12-08T14:30:00Z",
+    "actual": "2026-12-08T14:30:00Z",
+    "plannedText": "15:30",
+    "actualText": "15:30",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "arrival": {
+    "planned": "2026-12-08T15:30:00Z",
+    "actual": "2026-12-08T15:30:00Z",
+    "plannedText": "16:30",
+    "actualText": "16:30",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "durationMin": 60,
+   "totalDurationMin": 60,
+   "transfersCount": 0,
+   "status": "cancelled",
+   "hasRealtime": true,
+   "trackChanged": false,
+   "tightTransfer": false,
+   "transfers": [],
+   "legs": [
+    {
+     "kind": "transit",
+     "mode": "REGIONAL_RAIL",
+     "modeLabel": "Tàu vùng",
+     "durationMin": 60,
+     "from": {
+      "name": "Nürnberg Hbf",
+      "stopId": "Nürnberg Hbf",
+      "parentId": "Nürnberg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T14:30:00Z",
+       "actual": "2026-12-08T14:30:00Z",
+       "plannedText": "15:30",
+       "actualText": "15:30",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": "20",
+      "plannedTrack": "20",
+      "trackChanged": false
+     },
+     "to": {
+      "name": "Regensburg Hbf",
+      "stopId": "Regensburg Hbf",
+      "parentId": "Regensburg Hbf",
+      "lat": 50,
+      "lon": 9,
+      "time": {
+       "planned": "2026-12-08T15:30:00Z",
+       "actual": "2026-12-08T15:30:00Z",
+       "plannedText": "16:30",
+       "actualText": "16:30",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "line": "RB 16",
+     "headsign": "Regensburg Hbf",
+     "agency": null,
+     "realtime": true,
+     "cancelled": true,
+     "stops": [],
+     "alerts": []
+    }
+   ],
+   "lines": [
+    "RB 16"
+   ],
+   "startTime": "2026-12-08T14:30:00Z",
+   "endTime": "2026-12-08T15:30:00Z"
+  },
+  {
+   "id": "Co8BGjlhdC1SYWlsd2F5LUN1cnJlbnQtUmVmZXJlbmNlLURhdGEtMjAyNl9kZTowOTE2MjoxMDA6MTE6MTEhp658lucRSEAp8aDZdW8dJ0AyGmRlLURFTEZJX2RlOjA5MTYyOjEwMDo1OjEwOYsaTMPwEUhAQb6jxoSYGydASMCl4dgGUOSo4dgGWgRXQUxLYAEKrwEKDFJCODYgKDU3MDgwKRIiMjAyNjEyMDhfMjA6MDNfZGUtREVMRklfMzUwOTA4Mjc0MxoaZGUtREVMRklfZGU6MDkxNjI6MTAwOjU6MTAhixpMw/ARSEApvqPGhJgbJ0AyFWRlLURFTEZJX2RlOjA5NzYxOjEwMDk7U+i8xi5IQEEwo1huacUlQEjkqOHYBlD4vOHYBloNUkVHSU9OQUxfUkFJTGABcQAAAAAAAAAAClgaFWRlLURFTEZJX2RlOjA5NzYxOjEwMCE7U+i8xi5IQCkwo1huacUlQDnXEvJBzy5IQEHarPpcbcUlQEj4vOHYBlDwveHYBloEV0FMS2ABaQAAAAAAAAAA",
+   "departure": {
+    "planned": "2026-12-08T19:03:00Z",
+    "actual": "2026-12-08T19:03:00Z",
+    "plannedText": "20:03",
+    "actualText": "20:03",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "arrival": {
+    "planned": "2026-12-08T19:46:00Z",
+    "actual": "2026-12-08T19:46:00Z",
+    "plannedText": "20:46",
+    "actualText": "20:46",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "durationMin": 43,
+   "totalDurationMin": 52,
+   "transfersCount": 0,
+   "status": "onTime",
+   "hasRealtime": true,
+   "trackChanged": false,
+   "tightTransfer": false,
+   "transfers": [],
+   "legs": [
+    {
+     "kind": "walk",
+     "mode": "WALK",
+     "modeLabel": "Đi bộ",
+     "durationMin": 7,
+     "from": {
+      "name": "München Hauptbahnhof",
+      "stopId": "at-Railway-Current-Reference-Data-2026_de:09162:100:11:11",
+      "parentId": null,
+      "lat": 48.13988,
+      "lon": 11.557491,
+      "time": {
+       "planned": "2026-12-08T18:56:00Z",
+       "actual": "2026-12-08T18:56:00Z",
+       "plannedText": "19:56",
+       "actualText": "19:56",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "to": {
+      "name": "München Hbf",
+      "stopId": "de-DELFI_de:09162:100:5:10",
+      "parentId": "de-DELFI_de:09162:100",
+      "lat": 48.14016,
+      "lon": 11.553898,
+      "time": {
+       "planned": "2026-12-08T19:03:00Z",
+       "actual": "2026-12-08T19:03:00Z",
+       "plannedText": "20:03",
+       "actualText": "20:03",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": "10",
+      "plannedTrack": "10",
+      "trackChanged": false
+     },
+     "distanceM": 454
+    },
+    {
+     "kind": "transit",
+     "mode": "REGIONAL_RAIL",
+     "modeLabel": "Tàu vùng",
+     "durationMin": 43,
+     "from": {
+      "name": "München Hbf",
+      "stopId": "de-DELFI_de:09162:100:5:10",
+      "parentId": "de-DELFI_de:09162:100",
+      "lat": 48.14016,
+      "lon": 11.553898,
+      "time": {
+       "planned": "2026-12-08T19:03:00Z",
+       "actual": "2026-12-08T19:03:00Z",
+       "plannedText": "20:03",
+       "actualText": "20:03",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": "10",
+      "plannedTrack": "10",
+      "trackChanged": false
+     },
+     "to": {
+      "name": "Augsburg Hbf",
+      "stopId": "de-DELFI_de:09761:100",
+      "parentId": null,
+      "lat": 48.36544,
+      "lon": 10.885570000000001,
+      "time": {
+       "planned": "2026-12-08T19:46:00Z",
+       "actual": "2026-12-08T19:46:00Z",
+       "plannedText": "20:46",
+       "actualText": "20:46",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "line": "RB86",
+     "headsign": "Dinkelscherben",
+     "agency": "Arverio Bayern GmbH",
+     "realtime": true,
+     "cancelled": false,
+     "stops": [
+      {
+       "name": "Pasing",
+       "stopId": "de-DELFI_de:09162:10:9:10",
+       "arrival": {
+        "planned": "2026-12-08T19:10:00Z",
+        "actual": "2026-12-08T19:10:00Z",
+        "plannedText": "20:10",
+        "actualText": "20:10",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:11:00Z",
+        "actual": "2026-12-08T19:11:00Z",
+        "plannedText": "20:11",
+        "actualText": "20:11",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": "10",
+       "plannedTrack": "10",
+       "trackChanged": false,
+       "cancelled": false
+      },
+      {
+       "name": "Mering",
+       "stopId": "de-DELFI_de:09771:1100",
+       "arrival": {
+        "planned": "2026-12-08T19:29:00Z",
+        "actual": "2026-12-08T19:29:00Z",
+        "plannedText": "20:29",
+        "actualText": "20:29",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:29:00Z",
+        "actual": "2026-12-08T19:29:00Z",
+        "plannedText": "20:29",
+        "actualText": "20:29",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      },
+      {
+       "name": "Mering-St. Afra",
+       "stopId": "de-DELFI_de:09771:1120",
+       "arrival": {
+        "planned": "2026-12-08T19:31:00Z",
+        "actual": "2026-12-08T19:31:00Z",
+        "plannedText": "20:31",
+        "actualText": "20:31",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:32:00Z",
+        "actual": "2026-12-08T19:32:00Z",
+        "plannedText": "20:32",
+        "actualText": "20:32",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      },
+      {
+       "name": "Kissing",
+       "stopId": "de-DELFI_de:09771:1000",
+       "arrival": {
+        "planned": "2026-12-08T19:35:00Z",
+        "actual": "2026-12-08T19:35:00Z",
+        "plannedText": "20:35",
+        "actualText": "20:35",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:35:00Z",
+        "actual": "2026-12-08T19:35:00Z",
+        "plannedText": "20:35",
+        "actualText": "20:35",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      },
+      {
+       "name": "Augsburg-Hochzoll",
+       "stopId": "de-DELFI_de:09761:200",
+       "arrival": {
+        "planned": "2026-12-08T19:40:00Z",
+        "actual": "2026-12-08T19:40:00Z",
+        "plannedText": "20:40",
+        "actualText": "20:40",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:40:00Z",
+        "actual": "2026-12-08T19:40:00Z",
+        "plannedText": "20:40",
+        "actualText": "20:40",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      },
+      {
+       "name": "Augsburg Haunstetterstraße",
+       "stopId": "de-DELFI_de:09761:111",
+       "arrival": {
+        "planned": "2026-12-08T19:43:00Z",
+        "actual": "2026-12-08T19:43:00Z",
+        "plannedText": "20:43",
+        "actualText": "20:43",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:43:00Z",
+        "actual": "2026-12-08T19:43:00Z",
+        "plannedText": "20:43",
+        "actualText": "20:43",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": null,
+       "plannedTrack": null,
+       "trackChanged": false,
+       "cancelled": false
+      }
+     ],
+     "alerts": []
+    },
+    {
+     "kind": "walk",
+     "mode": "WALK",
+     "modeLabel": "Đi bộ",
+     "durationMin": 2,
+     "from": {
+      "name": "Augsburg Hbf",
+      "stopId": "de-DELFI_de:09761:100",
+      "parentId": null,
+      "lat": 48.36544,
+      "lon": 10.885570000000001,
+      "time": {
+       "planned": "2026-12-08T19:46:00Z",
+       "actual": "2026-12-08T19:46:00Z",
+       "plannedText": "20:46",
+       "actualText": "20:46",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "to": {
+      "name": "END",
+      "stopId": null,
+      "parentId": null,
+      "lat": 48.3657,
+      "lon": 10.8856,
+      "time": {
+       "planned": "2026-12-08T19:48:00Z",
+       "actual": "2026-12-08T19:48:00Z",
+       "plannedText": "20:48",
+       "actualText": "20:48",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "distanceM": 101
+    }
+   ],
+   "lines": [
+    "RB86"
+   ],
+   "startTime": "2026-12-08T18:56:00Z",
+   "endTime": "2026-12-08T19:48:00Z"
+  },
+  {
+   "id": "CqwBCgdJQ0UgOTkwEiIyMDI2MTIwOF8yMDo0NV9kZS1ERUxGSV8zNTA5MDkzNzkyGhtkZS1ERUxGSV9kZTowOTE2MjoxMDA6MTE6MTUhc77Ye/ERSEApJEbPLXQdJ0AyFWRlLURFTEZJX2RlOjA5NzYxOjEwMDk7U+i8xi5IQEEwo1huacUlQEi8vOHYBlDEyuHYBloOSElHSFNQRUVEX1JBSUxgAXEAAAAAAAAAAApYGhVkZS1ERUxGSV9kZTowOTc2MToxMDAhO1PovMYuSEApMKNYbmnFJUA51xLyQc8uSEBB2qz6XG3FJUBIxMrh2AZQvMvh2AZaBFdBTEtgAWkAAAAAAAAAAA==",
+   "departure": {
+    "planned": "2026-12-08T19:45:00Z",
+    "actual": "2026-12-08T19:45:00Z",
+    "plannedText": "20:45",
+    "actualText": "20:45",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "arrival": {
+    "planned": "2026-12-08T20:15:00Z",
+    "actual": "2026-12-08T20:15:00Z",
+    "plannedText": "21:15",
+    "actualText": "21:15",
+    "delayMin": 0,
+    "realtime": true
+   },
+   "durationMin": 30,
+   "totalDurationMin": 32,
+   "transfersCount": 0,
+   "status": "onTime",
+   "hasRealtime": true,
+   "trackChanged": false,
+   "tightTransfer": false,
+   "transfers": [],
+   "legs": [
+    {
+     "kind": "transit",
+     "mode": "HIGHSPEED_RAIL",
+     "modeLabel": "Tàu cao tốc",
+     "durationMin": 30,
+     "from": {
+      "name": "München Hbf",
+      "stopId": "de-DELFI_de:09162:100:11:15",
+      "parentId": "de-DELFI_de:09162:100",
+      "lat": 48.140182,
+      "lon": 11.557527,
+      "time": {
+       "planned": "2026-12-08T19:45:00Z",
+       "actual": "2026-12-08T19:45:00Z",
+       "plannedText": "20:45",
+       "actualText": "20:45",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": "15",
+      "plannedTrack": "15",
+      "trackChanged": false
+     },
+     "to": {
+      "name": "Augsburg Hbf",
+      "stopId": "de-DELFI_de:09761:100",
+      "parentId": null,
+      "lat": 48.36544,
+      "lon": 10.885570000000001,
+      "time": {
+       "planned": "2026-12-08T20:15:00Z",
+       "actual": "2026-12-08T20:15:00Z",
+       "plannedText": "21:15",
+       "actualText": "21:15",
+       "delayMin": 0,
+       "realtime": true
+      },
+      "track": "3",
+      "plannedTrack": "3",
+      "trackChanged": false
+     },
+     "line": "ICE 990",
+     "headsign": "Frankfurt (Main) Hauptbahnhof",
+     "agency": "DB Fernverkehr AG",
+     "realtime": true,
+     "cancelled": false,
+     "stops": [
+      {
+       "name": "Pasing",
+       "stopId": "de-DELFI_de:09162:10:9:10",
+       "arrival": {
+        "planned": "2026-12-08T19:53:00Z",
+        "actual": "2026-12-08T19:53:00Z",
+        "plannedText": "20:53",
+        "actualText": "20:53",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "departure": {
+        "planned": "2026-12-08T19:54:00Z",
+        "actual": "2026-12-08T19:54:00Z",
+        "plannedText": "20:54",
+        "actualText": "20:54",
+        "delayMin": 0,
+        "realtime": true
+       },
+       "track": "10",
+       "plannedTrack": "10",
+       "trackChanged": false,
+       "cancelled": false
+      }
+     ],
+     "alerts": []
+    },
+    {
+     "kind": "walk",
+     "mode": "WALK",
+     "modeLabel": "Đi bộ",
+     "durationMin": 2,
+     "from": {
+      "name": "Augsburg Hbf",
+      "stopId": "de-DELFI_de:09761:100",
+      "parentId": null,
+      "lat": 48.36544,
+      "lon": 10.885570000000001,
+      "time": {
+       "planned": "2026-12-08T20:15:00Z",
+       "actual": "2026-12-08T20:15:00Z",
+       "plannedText": "21:15",
+       "actualText": "21:15",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": "3",
+      "plannedTrack": "3",
+      "trackChanged": false
+     },
+     "to": {
+      "name": "END",
+      "stopId": null,
+      "parentId": null,
+      "lat": 48.3657,
+      "lon": 10.8856,
+      "time": {
+       "planned": "2026-12-08T20:17:00Z",
+       "actual": "2026-12-08T20:17:00Z",
+       "plannedText": "21:17",
+       "actualText": "21:17",
+       "delayMin": 0,
+       "realtime": false
+      },
+      "track": null,
+      "plannedTrack": null,
+      "trackChanged": false
+     },
+     "distanceM": 101
+    }
+   ],
+   "lines": [
+    "ICE 990"
+   ],
+   "startTime": "2026-12-08T19:45:00Z",
+   "endTime": "2026-12-08T20:17:00Z"
+  }
+ ],
+ "laterCursor": "LATER|1796759880",
+ "earlierCursor": "EARLIER|1796755980",
+ "source": {
+  "name": "Transitous",
+  "url": "https://transitous.org",
+  "text": "Dữ liệu giao thông: Transitous (transitous.org) – tổng hợp từ dữ liệu mở của các hãng vận tải và DELFI. Bản đồ/địa danh: © OpenStreetMap contributors."
+ },
+ "disclaimer": "Giờ tàu, đường ray và tình trạng trễ có thể thay đổi bất cứ lúc nào. Vui lòng luôn kiểm tra lại bảng điện tử và loa thông báo tại ga. Ứng dụng không chịu trách nhiệm cho việc lỡ chuyến do dữ liệu chậm cập nhật.",
+ "fetchedAt": "2026-12-08T13:00:00Z"
+}

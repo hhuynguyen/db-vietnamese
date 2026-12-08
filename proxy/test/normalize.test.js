@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { normalizePlan, normalizeItinerary, berlinTime } from '../src/normalize.js';
+import { toGermanQuery } from '../src/aliases.js';
+
+const stop = (name, extra = {}) => ({ name, stopId: `${name}-id`, lat: 1, lon: 2, ...extra });
+
+// Lộ trình giả lập: ICE trễ 12 phút, đổi đường ray, chỉ còn 3 phút để đổi tàu.
+function delayedItinerary({ secondCancelled = false } = {}) {
+  return {
+    id: 'x1',
+    duration: 7200,
+    startTime: '2026-12-08T13:12:00Z',
+    endTime: '2026-12-08T15:10:00Z',
+    transfers: 1,
+    legs: [
+      {
+        mode: 'HIGHSPEED_RAIL',
+        realTime: true,
+        routeShortName: '11',
+        displayName: 'ICE 1005 (1005)',
+        headsign: 'München Hbf',
+        scheduledStartTime: '2026-12-08T13:00:00Z',
+        startTime: '2026-12-08T13:12:00Z',
+        scheduledEndTime: '2026-12-08T14:00:00Z',
+        endTime: '2026-12-08T14:12:00Z',
+        duration: 3600,
+        from: stop('Frankfurt (Main) Hbf', { track: '9', scheduledTrack: '7' }),
+        to: stop('Nürnberg Hbf', { track: '5', scheduledTrack: '5' }),
+        intermediateStops: [
+          stop('Würzburg Hbf', {
+            scheduledArrival: '2026-12-08T13:30:00Z',
+            arrival: '2026-12-08T13:42:00Z',
+            scheduledDeparture: '2026-12-08T13:32:00Z',
+            departure: '2026-12-08T13:44:00Z',
+            track: '4',
+            scheduledTrack: '4',
+          }),
+        ],
+      },
+      {
+        mode: 'WALK',
+        duration: 120,
+        distance: 150,
+        startTime: '2026-12-08T14:12:00Z',
+        endTime: '2026-12-08T14:14:00Z',
+        from: stop('Nürnberg Hbf'),
+        to: stop('Nürnberg Hbf'),
+      },
+      {
+        mode: 'REGIONAL_RAIL',
+        realTime: true,
+        cancelled: secondCancelled,
+        routeShortName: 'RE 1',
+        scheduledStartTime: '2026-12-08T14:15:00Z',
+        startTime: '2026-12-08T14:15:00Z',
+        scheduledEndTime: '2026-12-08T15:10:00Z',
+        endTime: '2026-12-08T15:10:00Z',
+        duration: 3300,
+        from: stop('Nürnberg Hbf', { track: '12', scheduledTrack: '12', parentId: 'nbg' }),
+        to: stop('Regensburg Hbf'),
+      },
+    ],
+  };
+}
+
+test('giờ hiển thị theo giờ Đức (Europe/Berlin)', () => {
+  assert.equal(berlinTime('2026-12-08T13:00:00Z'), '14:00'); // mùa đông UTC+1
+  assert.equal(berlinTime('2026-07-01T13:00:00Z'), '15:00'); // mùa hè UTC+2
+});
+
+test('tính trễ giờ, đổi đường ray và chuyển tàu gấp', () => {
+  const j = normalizeItinerary(delayedItinerary());
+  assert.equal(j.status, 'delayed');
+  assert.equal(j.departure.plannedText, '14:00');
+  assert.equal(j.departure.actualText, '14:12');
+  assert.equal(j.departure.delayMin, 12);
+  assert.equal(j.transfersCount, 1);
+  assert.equal(j.trackChanged, true);
+  assert.equal(j.legs[0].from.track, '9');
+  assert.equal(j.legs[0].from.plannedTrack, '7');
+  assert.equal(j.legs[0].line, 'ICE 1005');
+  assert.equal(j.legs[0].stops[0].arrival.delayMin, 12);
+  assert.equal(j.transfers.length, 1);
+  assert.equal(j.transfers[0].minutes, 3);
+  assert.equal(j.transfers[0].plannedMinutes, 15);
+  assert.equal(j.transfers[0].tight, true);
+  assert.equal(j.transfers[0].stationId, 'nbg');
+  assert.equal(j.tightTransfer, true);
+});
+
+test('chuyến bị hủy được đánh dấu cancelled', () => {
+  const j = normalizeItinerary(delayedItinerary({ secondCancelled: true }));
+  assert.equal(j.status, 'cancelled');
+  assert.equal(j.transfers[0].missed, true);
+  assert.equal(j.transfers[0].tight, false);
+});
+
+test('dữ liệu thật từ Transitous được chuẩn hóa không lỗi', () => {
+  const raw = JSON.parse(readFileSync(new URL('./fixtures/plan_real.json', import.meta.url), 'utf8'));
+  const r = normalizePlan(raw);
+  assert.ok(r.journeys.length > 0);
+  assert.ok(r.laterCursor);
+  for (const j of r.journeys) {
+    assert.match(j.departure.actualText, /^\d\d:\d\d$/);
+    assert.ok(j.durationMin > 0);
+    assert.ok(['onTime', 'delayed', 'cancelled', 'missedTransfer'].includes(j.status));
+  }
+});
+
+test('gợi ý tên ga tiếng Việt/không dấu sang tiếng Đức', () => {
+  assert.equal(toGermanQuery('ga trung tâm Munich'), 'München Hbf');
+  assert.equal(toGermanQuery('Koeln ga chính'), 'Köln Hbf');
+  assert.equal(toGermanQuery('Nuremberg'), 'Nürnberg');
+  assert.equal(toGermanQuery('sân bay Frankfurt'), 'Flughafen Frankfurt');
+  assert.equal(toGermanQuery('  Berlin   Hbf '), 'Berlin Hbf');
+});

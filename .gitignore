@@ -1,0 +1,24 @@
+# Skill tải về cho agent (mã của bên thứ ba, ~49 MB) – xem AGENTS.md để tải lại
+.agents/
+.claude/skills/
+.claude/settings.local.json
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Hệ điều hành / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+
+# Bí mật
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+
+# Ảnh so sánh khi test ảnh chụp màn hình hỏng
+app/test/visual/failures/
