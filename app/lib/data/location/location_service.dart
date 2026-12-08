@@ -24,6 +24,9 @@ const locationDeniedMessage =
     'BahnVN chưa được phép xem vị trí. Bác/Cô/Chú hãy bấm lại nút "Dùng vị trí hiện tại" và chọn "Cho phép".';
 const locationDeniedForeverMessage =
     'BahnVN đang bị chặn xem vị trí. Bác/Cô/Chú hãy mở Cài đặt của ứng dụng, chọn Quyền → Vị trí → Cho phép.';
+const locationDeniedWebMessage =
+    'Trình duyệt đang chặn xem vị trí. Bác/Cô/Chú hãy bấm biểu tượng ổ khóa cạnh địa chỉ trang, '
+    'chọn Vị trí → Cho phép, rồi bấm lại nút "Dùng vị trí hiện tại".';
 const locationTimeoutMessage = 'Chưa xác định được vị trí. Bác/Cô/Chú hãy ra gần cửa sổ hoặc ngoài trời rồi thử lại.';
 const locationOutsideMessage =
     'Vị trí hiện tại nằm ngoài nước Đức nên chưa tìm được chuyến tàu. Bác/Cô/Chú vui lòng chọn ga đi bằng tên.';
@@ -54,10 +57,9 @@ class GeolocatorLocationService implements LocationService {
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied) throw const LocationException(locationDeniedMessage);
     if (permission == LocationPermission.deniedForever) {
-      throw LocationException(
-        locationDeniedForeverMessage,
-        fix: kIsWeb ? LocationFix.none : LocationFix.openAppSettings,
-      );
+      throw kIsWeb
+          ? const LocationException(locationDeniedWebMessage)
+          : const LocationException(locationDeniedForeverMessage, fix: LocationFix.openAppSettings);
     }
 
     Position? pos;
@@ -69,7 +71,7 @@ class GeolocatorLocationService implements LocationService {
       // Trong nhà khó bắt GPS: dùng vị trí gần nhất điện thoại còn nhớ.
       if (!kIsWeb) pos = await Geolocator.getLastKnownPosition();
     } on PermissionDeniedException {
-      throw const LocationException(locationDeniedMessage);
+      throw const LocationException(kIsWeb ? locationDeniedWebMessage : locationDeniedMessage);
     } on LocationServiceDisabledException {
       throw const LocationException(locationServiceOffMessage, fix: LocationFix.openLocationSettings);
     }
