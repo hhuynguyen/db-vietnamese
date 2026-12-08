@@ -5,8 +5,8 @@ import '../../domain/vi_text.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'adaptive_button_row.dart';
+import 'leg_summary.dart';
 import 'status_chip.dart';
-import 'timeline.dart';
 import 'transfer_warning.dart';
 
 /// Thẻ một chuyến: Giờ đi – Giờ đến – Thời gian – Số lần đổi tàu – Trạng thái trễ/ray.
@@ -44,13 +44,12 @@ class JourneyCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 _statusChip(j),
-                if (first != null)
-                  first.from.trackChanged
-                      ? StatusChip(
-                          tone: ChipTone.change,
-                          text: 'Đổi đường ray: ${first.from.track} thay vì ${first.from.plannedTrack} (Gleiswechsel)',
-                        )
-                      : StatusChip(tone: ChipTone.neutral, icon: Icons.signpost, text: trackText(first.from.track)),
+                // Số ray bình thường nằm trong phần "Lên tàu … Ray 7" bên dưới; ở đây chỉ báo khi đổi ray.
+                if (first != null && first.from.trackChanged)
+                  StatusChip(
+                    tone: ChipTone.change,
+                    text: 'Đổi đường ray: ${first.from.track} thay vì ${first.from.plannedTrack} (Gleiswechsel)',
+                  ),
               ],
             ),
             const SizedBox(height: 14),
@@ -69,9 +68,9 @@ class JourneyCard extends StatelessWidget {
             ),
             if (!cancelled && j.departure.isDelayed) _delayLine(context, 'Giờ đi', j.departure),
             if (!cancelled && j.arrival.isDelayed) _delayLine(context, 'Giờ đến', j.arrival),
+            const SizedBox(height: 14),
+            LegSummary(journey: j),
             const SizedBox(height: 12),
-            LineBar(legs: j.legs),
-            const SizedBox(height: 10),
             _InfoLine(icon: Icons.schedule, text: 'Thời gian đi: ${durationText(j.durationMin)}'),
             _InfoLine(icon: Icons.transfer_within_a_station, text: transfersText(j.transfersCount)),
             if (cancelled) ...[
