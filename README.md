@@ -3,7 +3,7 @@
 Ứng dụng phi thương mại, mã nguồn mở. Hai tab: **Tra Tàu** và **Vé Của Tôi** (lưu ảnh vé / mã QR ngay trên máy).
 
 App Flutter (ưu tiên Android, sẵn sàng mở rộng iOS) 100% tiếng Việt, kèm thuật ngữ tiếng Đức để đối chiếu tại ga.
-Dữ liệu lấy từ [Transitous](https://transitous.org) qua một backend proxy Node.js nhỏ gọn.
+Dữ liệu lấy thẳng từ [Transitous](https://transitous.org); backend proxy Node.js nhỏ gọn là tùy chọn.
 
 ```
 VietnameseDB/
@@ -14,7 +14,8 @@ VietnameseDB/
 │  ├─ src/server.js            HTTP API + thông báo lỗi tiếng Việt
 │  └─ test/                    Test (node --test) + dữ liệu Transitous thật
 └─ app/                        App Flutter
-   ├─ lib/data/api/            ProxyApiClient – tầng mạng duy nhất, lỗi tiếng Việt
+   ├─ lib/data/transitous/     Gọi thẳng Transitous (mặc định): client, chuẩn hóa, giờ Đức, gợi ý tên ga
+   ├─ lib/data/api/            ProxyApiClient – khi chạy qua proxy (PROXY_URL), lỗi tiếng Việt
    ├─ lib/data/repositories/   JourneyRepository (proxy) + DemoJourneyRepository (dữ liệu mẫu)
    ├─ lib/data/local/          Lưu cỡ chữ, ga quen thuộc, ga gần đây (shared_preferences)
    ├─ lib/data/tickets/        Lưu vé: danh sách + ảnh vé trong thư mục riêng của app
@@ -80,18 +81,28 @@ Tham số `modes=fast,regional,local` lọc loại tàu.
 
 ## 3. Chạy app Flutter (Android)
 
+Mặc định app **gọi thẳng Transitous** (`lib/data/transitous/` là bản Dart của proxy: cùng User-Agent,
+chỉ `api.transitous.org`, đệm 60 giây, gộp yêu cầu trùng, thử lại 1 lần). Không cần máy tính bật proxy,
+dùng được cả Wi-Fi lẫn 4G.
+
 ```powershell
 cd app
 flutter pub get
+flutter run                     # điện thoại/máy ảo Android, dữ liệu thật
+flutter run -d chrome           # trình duyệt, dữ liệu thật
 ```
 
-**Máy ảo Android** (proxy chạy trên cùng máy tính, máy ảo gọi qua `10.0.2.2`):
+**Cài lên điện thoại Android** – build APK phát hành:
 
 ```powershell
-flutter run
+flutter build apk --release --split-per-abi
 ```
 
-**Điện thoại thật cùng mạng Wi-Fi** (thay bằng IP máy tính của bạn):
+Chép `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (~19 MB, hợp với hầu hết điện thoại từ 2017)
+sang điện thoại rồi mở để cài (cho phép "Cài ứng dụng không rõ nguồn gốc" khi được hỏi).
+Bản `app-release.apk` (không có `--split-per-abi`) chạy trên mọi máy nhưng nặng ~53 MB.
+
+**Đi qua proxy** (tùy chọn, ví dụ để gom bộ nhớ đệm cho nhiều người dùng):
 
 ```powershell
 flutter run --dart-define=PROXY_URL=http://192.168.1.20:8787
@@ -103,16 +114,16 @@ flutter run --dart-define=PROXY_URL=http://192.168.1.20:8787
 flutter run --dart-define=DEMO=true
 ```
 
-Build APK (đặt link mã nguồn hiện trong User-Agent và màn hình Thông tin):
+**Kiểm tra với Transitous thật** (gọi mạng, không nằm trong bộ test thường):
 
 ```powershell
-flutter build apk --debug --dart-define=APP_SOURCE_URL=https://github.com/hhuynguyen/db-vietnamese
+$env:LIVE=1; flutter test test/live
 ```
 
 Icon app (Android, iOS, web) tạo từ logo BahnVN, chỉ phần biểu tượng, không có chữ.
 
-Bản debug cho phép HTTP thường (chỉ để thử với proxy trên máy tính). Bản phát hành (`flutter build apk --release`)
-chỉ nên gọi proxy qua HTTPS: `--dart-define=PROXY_URL=https://proxy-cua-ban.example`.
+Bản debug cho phép HTTP thường (chỉ để thử với proxy trên máy tính). Nếu dùng proxy với bản phát hành,
+hãy dùng HTTPS: `--dart-define=PROXY_URL=https://proxy-cua-ban.example`.
 
 Xem nhanh trên trình duyệt (dùng để kiểm tra giao diện):
 

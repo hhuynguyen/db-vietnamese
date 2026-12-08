@@ -8,12 +8,23 @@ import 'data/local/preferences_store.dart';
 import 'data/location/location_service.dart';
 import 'data/repositories/demo_journey_repository.dart';
 import 'data/repositories/journey_repository.dart';
+import 'data/repositories/transitous_journey_repository.dart';
 import 'data/tickets/ticket_store.dart';
 import 'state/settings_controller.dart';
 import 'state/tickets_controller.dart';
 
-/// --dart-define=DEMO=true: dùng dữ liệu mẫu, không cần proxy/mạng.
+/// --dart-define=DEMO=true: dùng dữ liệu mẫu, không cần mạng.
 const demoMode = bool.fromEnvironment('DEMO');
+
+/// --dart-define=PROXY_URL=http://...: đi qua backend proxy thay vì gọi thẳng Transitous.
+const proxyUrl = String.fromEnvironment('PROXY_URL');
+
+/// Mặc định app gọi thẳng Transitous (không cần máy tính bật proxy).
+JourneyRepository makeRepository() {
+  if (demoMode) return DemoJourneyRepository();
+  if (proxyUrl.isNotEmpty) return ProxyJourneyRepository(ProxyApiClient(baseUrl: proxyUrl));
+  return TransitousJourneyRepository();
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +32,7 @@ Future<void> main() async {
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final store = await PreferencesStore.open();
   final settings = SettingsController(store);
-  final JourneyRepository repo = demoMode ? DemoJourneyRepository() : ProxyJourneyRepository(ProxyApiClient());
+  final repo = makeRepository();
   final tickets = TicketsController(await LocalTicketStore.open())..load();
   runApp(TauDucApp(repo: repo, settings: settings, tickets: tickets, location: const GeolocatorLocationService()));
 }
