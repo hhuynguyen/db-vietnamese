@@ -46,7 +46,7 @@ class SearchPanel extends StatelessWidget {
                   child: Material(
                     color: AppColors.surfaceLow,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(3),
                       side: const BorderSide(color: AppColors.outline, width: 1),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -55,22 +55,20 @@ class SearchPanel extends StatelessWidget {
                       children: [
                         StationRow(
                           label: 'Ga đi',
-                          labelDe: 'Abfahrt',
                           station: search.from,
                           icon: Icons.trip_origin,
                           iconColor: AppColors.primary,
                           onTap: onPickFrom,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
                         ),
                         const Divider(height: 1, thickness: 1, color: AppColors.divider),
                         StationRow(
                           label: 'Ga đến',
-                          labelDe: 'Ankunft',
                           station: search.to,
                           icon: Icons.location_on,
-                          iconColor: AppColors.danger,
+                          iconColor: AppColors.ink,
                           onTap: onPickTo,
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
                         ),
                       ],
                     ),
@@ -86,11 +84,11 @@ class SearchPanel extends StatelessWidget {
                     child: Material(
                       color: AppColors.surfaceLow,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(3),
                         side: const BorderSide(color: AppColors.outline, width: 1),
                       ),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(3),
                         onTap: search.swap,
                         child: const SizedBox(
                           width: 48,
@@ -115,16 +113,14 @@ class SearchPanel extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TransitModeChips(
-              selected: search.modes,
-              onToggle: search.toggleMode,
-              excludeFlixBus: search.excludeFlixBus,
-              onToggleExcludeFlixBus: search.toggleExcludeFlixBus,
+              slowOnly: search.slowOnly,
+              onSelectSlowOnly: search.setSlowOnly,
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
               ),
               onPressed: search.loading ? null : onSearch,
               icon: search.loading
@@ -168,7 +164,7 @@ class _MyLocationButton extends StatelessWidget {
             foregroundColor: AppColors.ok,
             backgroundColor: AppColors.okSoft,
             side: BorderSide(color: AppColors.secondary, width: active ? 2 : 1),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
           ),
           onPressed: search.locating ? null : search.useCurrentLocation,
           icon: search.locating

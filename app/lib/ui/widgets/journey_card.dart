@@ -35,11 +35,17 @@ class JourneyCard extends StatelessWidget {
     final first = j.firstTransit;
     final critical = j.criticalTransfer;
     final dateLabel = journeyDateLabel(j, now: now);
+    final trackInline = j.transitLegs.any(
+      (l) => l.from.trackChanged || l.to.trackChanged || l.from.plannedTrack != null || l.to.plannedTrack != null,
+    );
+    final showStatus =
+        !(j.status == JourneyStatus.delayed && (j.departure.isDelayed || j.arrival.isDelayed));
+    final showTopTrackChange = first != null && first.from.trackChanged && !trackInline;
 
     return Card(
       shape: cancelled
           ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(4),
               side: const BorderSide(color: AppColors.danger, width: 1),
             )
           : null,
@@ -48,20 +54,22 @@ class JourneyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _statusChip(j),
-                // Số ray bình thường nằm trong phần "Lên tàu … Ray 7" bên dưới; ở đây chỉ báo khi đổi ray.
-                if (first != null && first.from.trackChanged)
-                  StatusChip(
-                    tone: ChipTone.change,
-                    text: 'Đổi đường ray: ${first.from.track} thay vì ${first.from.plannedTrack} (Gleiswechsel)',
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
+            if (showStatus || showTopTrackChange) ...[
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  if (showStatus) _statusChip(j),
+                  if (showTopTrackChange)
+                    StatusChip(
+                      plain: true,
+                      tone: ChipTone.change,
+                      text: 'Đổi cửa: ${first.from.track} thay vì ${first.from.plannedTrack} (Gleiswechsel)',
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
             Semantics(
               label:
                   'Đi lúc ${j.departure.actualText}, đến lúc ${j.arrival.actualText}'
@@ -89,13 +97,14 @@ class JourneyCard extends StatelessWidget {
             if (cancelled) ...[
               const SizedBox(height: 12),
               AlertPanel(
+                plain: true,
                 severe: true,
                 message: 'Chuyến này bị hủy (Zugausfall). Vui lòng chọn chuyến khác.',
                 onFindAlternative: () => onFindAlternative(null),
               ),
             ] else if (critical != null) ...[
               const SizedBox(height: 12),
-              TransferWarning(transfer: critical, onFindAlternative: () => onFindAlternative(critical)),
+              TransferWarning(plain: true, transfer: critical, onFindAlternative: () => onFindAlternative(critical)),
             ],
             const SizedBox(height: 16),
             AdaptiveButtonRow(
@@ -124,10 +133,16 @@ class JourneyCard extends StatelessWidget {
   }
 
   Widget _statusChip(Journey j) => switch (j.status) {
-    JourneyStatus.cancelled => StatusChip(tone: ChipTone.danger, solid: true, icon: Icons.cancel, text: statusText(j)),
-    JourneyStatus.missedTransfer => StatusChip(tone: ChipTone.danger, text: statusText(j)),
-    JourneyStatus.delayed => StatusChip(tone: ChipTone.danger, icon: Icons.schedule, text: statusText(j)),
+    JourneyStatus.cancelled => StatusChip(
+      plain: true,
+      tone: ChipTone.danger,
+      icon: Icons.cancel,
+      text: statusText(j),
+    ),
+    JourneyStatus.missedTransfer => StatusChip(plain: true, tone: ChipTone.danger, text: statusText(j)),
+    JourneyStatus.delayed => StatusChip(plain: true, tone: ChipTone.danger, icon: Icons.schedule, text: statusText(j)),
     JourneyStatus.onTime => StatusChip(
+      plain: true,
       tone: j.hasRealtime ? ChipTone.ok : ChipTone.neutral,
       icon: j.hasRealtime ? Icons.check_circle : Icons.event_note,
       text: statusText(j),

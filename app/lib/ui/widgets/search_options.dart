@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/models/transit_group.dart';
 import '../../domain/vi_text.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Hàng chọn giờ khởi hành gọn trong khung tìm kiếm: "Đi bây giờ (Jetzt)" / "Chọn ngày giờ"
+/// Hàng chọn giờ khởi hành gọn trong khung tìm kiếm: "Đi bây giờ" / "Chọn ngày giờ"
 /// hoặc hiển thị ngày giờ đã chọn kèm nút xóa về "Đi bây giờ".
 class DepartureTimeRow extends StatelessWidget {
   const DepartureTimeRow({
@@ -24,7 +23,7 @@ class DepartureTimeRow extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final big = MediaQuery.textScalerOf(context).scale(1) > 1.25;
     final isNow = time == null;
-    final primaryText = isNow ? 'Đi bây giờ (Jetzt)' : dateTimeText(time!);
+    final primaryText = isNow ? 'Đi bây giờ' : dateTimeText(time!);
 
     return Semantics(
       button: true,
@@ -34,11 +33,11 @@ class DepartureTimeRow extends StatelessWidget {
       child: Material(
         color: AppColors.surfaceLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(3),
           side: const BorderSide(color: AppColors.divider, width: 1),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(3),
           onTap: onLater,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
@@ -100,21 +99,17 @@ class DepartureTimeRow extends StatelessWidget {
   }
 }
 
-/// Chọn loại phương tiện (Verkehrsmittel) và tùy chọn bỏ FlixBus.
+/// Chọn chế độ tàu (chọn 1 trong 2): "Đi tàu chậm (D-Ticket)" hoặc "Đi tàu nhanh".
 /// Dùng Wrap (xuống dòng) thay vì cuộn ngang để không có thao tác ẩn.
 class TransitModeChips extends StatelessWidget {
   const TransitModeChips({
     super.key,
-    required this.selected,
-    required this.onToggle,
-    this.excludeFlixBus = false,
-    this.onToggleExcludeFlixBus,
+    required this.slowOnly,
+    required this.onSelectSlowOnly,
   });
 
-  final Set<TransitGroup> selected;
-  final ValueChanged<TransitGroup> onToggle;
-  final bool excludeFlixBus;
-  final VoidCallback? onToggleExcludeFlixBus;
+  final bool slowOnly;
+  final ValueChanged<bool> onSelectSlowOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -122,22 +117,20 @@ class TransitModeChips extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final g in TransitGroup.values)
-          _FilterChip(
-            label: '${g.label} (${g.labelDe})',
-            selected: selected.contains(g),
-            semanticLabel: '${g.label} (${g.labelDe})${selected.contains(g) ? ', đang chọn' : ''}',
-            unselectedIcon: Icons.add,
-            onTap: () => onToggle(g),
-          ),
-        if (onToggleExcludeFlixBus != null)
-          _FilterChip(
-            label: 'Bỏ FlixBus',
-            selected: excludeFlixBus,
-            semanticLabel: 'Bỏ FlixBus${excludeFlixBus ? ', đang bật' : ''}',
-            unselectedIcon: Icons.block,
-            onTap: onToggleExcludeFlixBus!,
-          ),
+        _FilterChip(
+          label: 'Đi tàu chậm (D-Ticket)',
+          selected: slowOnly,
+          semanticLabel: 'Đi tàu chậm (D-Ticket)${slowOnly ? ', đang chọn' : ''}',
+          unselectedIcon: Icons.directions_railway,
+          onTap: () => onSelectSlowOnly(true),
+        ),
+        _FilterChip(
+          label: 'Đi tàu nhanh',
+          selected: !slowOnly,
+          semanticLabel: 'Đi tàu nhanh${!slowOnly ? ', đang chọn' : ''}',
+          unselectedIcon: Icons.bolt,
+          onTap: () => onSelectSlowOnly(false),
+        ),
       ],
     );
   }
@@ -169,14 +162,14 @@ class _FilterChip extends StatelessWidget {
       child: Material(
         color: selected ? AppColors.secondary : AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(2),
           side: BorderSide(
             color: selected ? AppColors.secondary : AppColors.outline,
             width: 1,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(2),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Touch.min),

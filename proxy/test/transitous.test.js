@@ -54,9 +54,11 @@ test('hai yêu cầu trùng cùng lúc chỉ tạo một lượt gọi', async (
   assert.equal(f.calls.length, 1);
 });
 
-test('nhóm loại tàu -> transitModes', () => {
-  assert.equal(transitModesFor([]), undefined);
-  assert.equal(transitModesFor(['fast', 'regional', 'local']), undefined);
+test('nhóm loại tàu -> transitModes (luôn bỏ COACH)', () => {
+  const allModes = transitModesFor([]).split(',');
+  assert.ok(!allModes.includes('COACH'));
+  assert.ok(allModes.includes('BUS'));
+  assert.ok(!transitModesFor(['fast', 'regional', 'local']).split(',').includes('COACH'));
   assert.equal(transitModesFor(['fast']), 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL');
   assert.match(transitModesFor(['regional', 'local']), /REGIONAL_RAIL.*BUS/);
   const noFast = transitModesFor(['regional', 'local']).split(',');

@@ -196,15 +196,13 @@ class LineBadge extends StatelessWidget {
   }
 }
 
-/// Ô số đường ray ở bên dưới/phải tên ga ("Đường ray: 8"); khối cảnh báo hổ phách khi đổi đường ray;
-/// hoặc nhãn dịu "Đang cập nhật ray tại ga" nếu [showFallback] bật và chưa có số đường ray.
+/// Nhãn cửa/đường ray dạng chữ gọn ("Cửa 7"), chữ hổ phách "Cửa 4 ➔ Cửa 7" khi đổi cửa,
+/// hoặc "Chưa rõ cửa" khi [showFallback] bật và chưa có số. Không đóng khung.
 class TrackBadge extends StatelessWidget {
   const TrackBadge({super.key, required this.point, this.showFallback = false, this.fallbackText});
   final StopPoint point;
   final bool showFallback;
   final String? fallbackText;
-
-  static const _amberBorder = Color(0xFFB45309);
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +210,7 @@ class TrackBadge extends StatelessWidget {
     final track = point.track;
     if (track == null || track.isEmpty) {
       if (!showFallback) return const SizedBox.shrink();
-      final text = fallbackText ?? 'Đang cập nhật ray tại ga';
+      final text = fallbackText ?? 'Chưa rõ cửa';
       return Semantics(
         label: '$text. Chưa có thông tin đường ray hoặc bến đỗ cụ thể.',
         excludeSemantics: true,
@@ -230,46 +228,38 @@ class TrackBadge extends StatelessWidget {
       final planned = point.plannedTrack;
       return Semantics(
         label: planned != null && planned.isNotEmpty
-            ? 'Đổi đường ray: trước là Ray $planned, chuyển sang Ray $track (Gleiswechsel)'
-            : 'Chuyển sang Ray $track (Gleiswechsel)',
+            ? 'Đổi đường ray: trước là Cửa $planned, chuyển sang Cửa $track (Gleiswechsel)'
+            : 'Chuyển sang Cửa $track (Gleiswechsel)',
         excludeSemantics: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.changeSoft,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: _amberBorder, width: 1.5),
-          ),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                if (planned != null && planned.isNotEmpty) ...[
-                  TextSpan(
-                    text: 'Ray $planned',
-                    style: const TextStyle(
-                      decoration: TextDecoration.lineThrough,
-                      decorationThickness: 2,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const TextSpan(text: '  '),
-                ],
+        child: Text.rich(
+          TextSpan(
+            children: [
+              if (planned != null && planned.isNotEmpty) ...[
                 TextSpan(
-                  text: '➔ Chuyển sang Ray $track (Gleiswechsel!)',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  text: 'Cửa $planned',
+                  style: const TextStyle(
+                    decoration: TextDecoration.lineThrough,
+                    decorationThickness: 2,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                const TextSpan(text: '  '),
               ],
-            ),
-            style: t.bodyLarge?.copyWith(color: AppColors.change, height: 1.3),
+              TextSpan(
+                text: '➔ Cửa $track',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
+          style: t.bodyLarge?.copyWith(color: AppColors.change, height: 1.35),
         ),
       );
     }
     return Semantics(
-      label: 'Đường ray $track (Gleis $track)',
+      label: 'Cửa $track (Gleis $track)',
       excludeSemantics: true,
       child: Text(
-        'Đường ray: $track',
+        'Cửa $track',
         style: t.bodyLarge?.copyWith(
           color: AppColors.ink,
           fontWeight: FontWeight.w700,
@@ -326,7 +316,7 @@ class LineBar extends StatelessWidget {
     return Container(
       height: 30,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(2)),
       child: width >= 56 && label.isNotEmpty
           ? Text(
               label,

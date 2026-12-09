@@ -8,7 +8,6 @@ import '../../state/settings_controller.dart';
 import '../navigation.dart';
 import '../theme/app_colors.dart';
 import '../widgets/android_apk_button.dart';
-import '../widgets/app_header.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/journey_card.dart';
 import '../widgets/search_panel.dart';
@@ -114,14 +113,8 @@ class _HomeScreenState extends State<HomeScreen> {
         final s = _search;
         return ListView(
           key: const Key('search-list'),
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            const SectionIntro(
-              eyebrow: 'Tra cứu hành trình',
-              title: 'Bác muốn đi tàu từ đâu?',
-              subtitle: 'Nhập ga đi và ga đến. Thông tin bằng tiếng Việt, dễ đọc.',
-            ),
-            const SizedBox(height: 20),
             SearchPanel(
               search: s,
               settings: widget.settings,

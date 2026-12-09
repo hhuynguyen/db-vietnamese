@@ -27,23 +27,85 @@ ThemeData buildAppTheme() {
     outlineVariant: AppColors.divider,
   );
 
-  // Cỡ chữ gốc lớn hơn mặc định Material (body 18sp thay vì 14-16sp).
+  // Cỡ chữ gốc lớn hơn mặc định Material (body 18sp thay vì 14-16sp), font Be Vietnam Pro.
   const baseText = TextTheme(
-    displaySmall: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, height: 1.15),
-    headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.2),
-    headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, height: 1.25),
-    titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3),
-    titleMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3),
-    bodyLarge: TextStyle(fontSize: 18, height: 1.45),
-    bodyMedium: TextStyle(fontSize: 17, height: 1.45),
-    bodySmall: TextStyle(fontSize: 16, height: 1.4),
-    labelLarge: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.2),
-    labelMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+    displaySmall: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 34,
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+    ),
+    headlineMedium: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 28,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+    ),
+    headlineSmall: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 24,
+      fontWeight: FontWeight.w700,
+      height: 1.25,
+    ),
+    titleLarge: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      height: 1.3,
+    ),
+    titleMedium: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 20,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+    ),
+    bodyLarge: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 18,
+      height: 1.45,
+    ),
+    bodyMedium: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 17,
+      height: 1.45,
+    ),
+    bodySmall: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 16,
+      height: 1.4,
+    ),
+    labelLarge: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+    ),
+    labelMedium: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+    ),
+    labelSmall: TextStyle(
+      fontFamily: 'Be Vietnam Pro',
+      fontFamilyFallback: ['Roboto', 'sans-serif'],
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
   );
-  // Gộp với bộ chữ chuẩn để kiểu chữ dùng riêng (nút bấm…) cũng có đủ họ font Roboto.
+  // Gộp với bộ chữ chuẩn để kiểu chữ dùng riêng (nút bấm…) cũng có đủ họ font.
   final text = Typography.material2021(platform: TargetPlatform.android).black.merge(baseText);
 
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(3));
 
   return ThemeData(
     useMaterial3: true,
@@ -68,7 +130,7 @@ ThemeData buildAppTheme() {
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: AppColors.primarySoft,
-      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStatePropertyAll(
         text.labelMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w800),
@@ -77,7 +139,7 @@ ThemeData buildAppTheme() {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -106,11 +168,11 @@ ThemeData buildAppTheme() {
     ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
-      elevation: 0.5,
-      shadowColor: const Color(0x14000000),
+      elevation: 1.5,
+      shadowColor: const Color(0x1F131821),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
         side: const BorderSide(color: AppColors.divider, width: 1),
       ),
     ),
@@ -118,13 +180,13 @@ ThemeData buildAppTheme() {
       filled: true,
       fillColor: AppColors.surfaceLow,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(3)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(3),
         borderSide: const BorderSide(color: AppColors.outline, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(3),
         borderSide: const BorderSide(color: AppColors.primary, width: 2),
       ),
       labelStyle: text.bodyLarge?.copyWith(color: AppColors.inkMuted),

@@ -13,7 +13,7 @@ abstract class JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
-    bool excludeFlixBus = false,
+    bool excludeFlixBus = true,
   });
 }
 
@@ -35,7 +35,7 @@ class ProxyJourneyRepository implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
-    bool excludeFlixBus = false,
+    bool excludeFlixBus = true,
   }) async {
     final body = await _api.getJson('/api/journeys', {
       'from': from.id,

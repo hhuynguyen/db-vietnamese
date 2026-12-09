@@ -66,7 +66,7 @@ class _TransitBlock extends StatelessWidget {
             // Vạch màu tuyến bên trái, giống đường tàu trong màn Chi tiết.
             Container(
               width: 5,
-              decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(3)),
+              decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(1)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -85,14 +85,13 @@ class _TransitBlock extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   _StopLine(
-                    label: 'Lên tàu',
                     point: leg.from,
                     cancelled: leg.cancelled,
                     showFallback: true,
                     fallbackText: leg.trackFallbackLabel,
                   ),
                   const SizedBox(height: 4),
-                  _StopLine(label: 'Xuống', point: leg.to, cancelled: leg.cancelled),
+                  _StopLine(point: leg.to, cancelled: leg.cancelled),
                 ],
               ),
             ),
@@ -106,13 +105,11 @@ class _TransitBlock extends StatelessWidget {
 /// "Lên tàu  14:12  Frankfurt (Main) Hbf  [Ray 7]" – tên ga dài tự xuống dòng, ô Ray nằm bên phải.
 class _StopLine extends StatelessWidget {
   const _StopLine({
-    required this.label,
     required this.point,
     required this.cancelled,
     this.showFallback = false,
     this.fallbackText,
   });
-  final String label;
   final StopPoint point;
   final bool cancelled;
   final bool showFallback;
@@ -131,10 +128,6 @@ class _StopLine extends StatelessWidget {
     final stopText = Text.rich(
       TextSpan(
         children: [
-          TextSpan(
-            text: '$label  ',
-            style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkMuted),
-          ),
           TextSpan(
             text: point.time.actualText,
             style: TextStyle(

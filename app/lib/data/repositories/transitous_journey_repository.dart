@@ -18,19 +18,18 @@ const noRouteMessage = 'Không tìm được lộ trình với hai ga này. Vui 
 const modeGroups = {
   TransitGroup.fast: ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL'],
   TransitGroup.regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN'],
-  TransitGroup.local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'COACH', 'FERRY'],
+  TransitGroup.local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'FERRY'],
 };
 
-/// Chọn không gì hoặc đủ cả 3 nhóm = mọi phương tiện (null), trừ khi bật [excludeFlixBus] (loại 'COACH').
-String? transitModesFor(Set<TransitGroup> groups, {bool excludeFlixBus = false}) {
+/// Luôn trả danh sách transitModes loại bỏ COACH (FlixBus / xe khách đường dài).
+String? transitModesFor(Set<TransitGroup> groups, {bool excludeFlixBus = true}) {
   final allOrEmpty = groups.isEmpty || groups.length >= TransitGroup.values.length;
-  if (!excludeFlixBus && allOrEmpty) return null;
   final effective = allOrEmpty ? TransitGroup.values.toSet() : groups;
   final ordered = effective.toList()..sort((a, b) => a.index.compareTo(b.index));
   final modes = <String>{
     for (final g in ordered)
       for (final m in modeGroups[g]!)
-        if (!excludeFlixBus || m != 'COACH') m,
+        if (m != 'COACH') m,
   };
   return modes.join(',');
 }
@@ -70,7 +69,7 @@ class TransitousJourneyRepository implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
-    bool excludeFlixBus = false,
+    bool excludeFlixBus = true,
   }) async {
     final fromCoord = _coords(from), toCoord = _coords(to);
     final fromPlace = from.id ?? fromCoord;

@@ -234,13 +234,24 @@ export function normalizeItinerary(it, labels = DEFAULT_PLACE_LABELS) {
   };
 }
 
+function isFlixLeg(leg) {
+  if (leg.kind === 'walk') return false;
+  if (leg.mode === 'COACH') return true;
+  const agency = (leg.agency || '').toLowerCase();
+  const line = (leg.line || '').trim();
+  return agency.includes('flix') || /^FLX\b|flix/i.test(line);
+}
+
 /** names: { fromName, toName } – tên hiển thị khi ga đi/ga đến là tọa độ (ví dụ vị trí hiện tại). */
 export function normalizePlan(raw, names = {}) {
   const labels = placeLabels(names);
+  const journeys = (raw.itineraries ?? [])
+    .map((it) => normalizeItinerary(it, labels))
+    .filter((j) => !j.legs.some(isFlixLeg));
   return {
     from: raw.from ? placeName(raw.from, labels) ?? null : null,
     to: raw.to ? placeName(raw.to, labels) ?? null : null,
-    journeys: (raw.itineraries ?? []).map((it) => normalizeItinerary(it, labels)),
+    journeys,
     laterCursor: raw.nextPageCursor ?? null,
     earlierCursor: raw.previousPageCursor ?? null,
   };

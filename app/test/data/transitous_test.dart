@@ -53,13 +53,12 @@ void main() {
     expect(toGermanQuery('sân bay Frankfurt'), 'Flughafen Frankfurt');
   });
 
-  test('loại phương tiện -> transitModes', () {
-    expect(transitModesFor(TransitGroup.values.toSet()), isNull);
+  test('loại phương tiện -> transitModes (luôn bỏ COACH)', () {
+    final allModes = transitModesFor(TransitGroup.values.toSet())!.split(',');
+    expect(allModes, isNot(contains('COACH')));
+    expect(allModes, containsAll(['HIGHSPEED_RAIL', 'REGIONAL_RAIL', 'SUBWAY', 'BUS']));
     expect(transitModesFor({TransitGroup.fast}), 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL');
-    final allWithoutFlix = transitModesFor(TransitGroup.values.toSet(), excludeFlixBus: true)!.split(',');
-    expect(allWithoutFlix, isNot(contains('COACH')));
-    expect(allWithoutFlix, containsAll(['HIGHSPEED_RAIL', 'REGIONAL_RAIL', 'SUBWAY', 'BUS']));
-    final localWithoutFlix = transitModesFor({TransitGroup.local}, excludeFlixBus: true)!.split(',');
+    final localWithoutFlix = transitModesFor({TransitGroup.local})!.split(',');
     expect(localWithoutFlix, isNot(contains('COACH')));
     expect(localWithoutFlix, containsAll(['SUBWAY', 'TRAM', 'BUS', 'FERRY']));
     final noFast = transitModesFor({TransitGroup.regional, TransitGroup.local})!.split(',');
@@ -67,6 +66,61 @@ void main() {
     expect(noFast, isNot(contains('HIGHSPEED_RAIL')));
     expect(noFast, isNot(contains('LONG_DISTANCE')));
     expect(noFast, isNot(contains('NIGHT_RAIL')));
+  });
+
+  test('normalizePlan tự động loại bỏ FlixBus và FlixTrain', () {
+    final out = normalizePlan({
+      'itineraries': [
+        {
+          'startTime': '2026-12-08T10:00:00Z',
+          'endTime': '2026-12-08T12:00:00Z',
+          'duration': 7200,
+          'legs': [
+            {
+              'mode': 'LONG_DISTANCE',
+              'routeShortName': 'FLX 20',
+              'agencyName': 'FlixTrain',
+              'duration': 7200,
+              'from': {'name': 'Berlin Hbf'},
+              'to': {'name': 'Köln Hbf'},
+            },
+          ],
+        },
+        {
+          'startTime': '2026-12-08T10:00:00Z',
+          'endTime': '2026-12-08T13:00:00Z',
+          'duration': 10800,
+          'legs': [
+            {
+              'mode': 'COACH',
+              'routeShortName': '042',
+              'agencyName': 'FlixBus',
+              'duration': 10800,
+              'from': {'name': 'Berlin ZOB'},
+              'to': {'name': 'Köln'},
+            },
+          ],
+        },
+        {
+          'startTime': '2026-12-08T10:00:00Z',
+          'endTime': '2026-12-08T14:00:00Z',
+          'duration': 14400,
+          'legs': [
+            {
+              'mode': 'HIGHSPEED_RAIL',
+              'routeShortName': 'ICE 540',
+              'agencyName': 'DB Fernverkehr AG',
+              'duration': 14400,
+              'from': {'name': 'Berlin Hbf'},
+              'to': {'name': 'Köln Hbf'},
+            },
+          ],
+        },
+      ],
+    });
+    final journeys = out['journeys'] as List;
+    expect(journeys.length, 1);
+    expect((journeys.single as Map)['lines'], ['ICE 540']);
   });
 
   test('lấy đường ray từ description khi track và scheduledTrack trống', () {

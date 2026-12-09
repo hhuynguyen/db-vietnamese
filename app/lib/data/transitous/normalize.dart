@@ -256,13 +256,24 @@ Json normalizeItinerary(Json it, [Map<String, String> labels = defaultPlaceLabel
   };
 }
 
+bool _isFlixLeg(Json leg) {
+  if (leg['kind'] == 'walk') return false;
+  if (leg['mode'] == 'COACH') return true;
+  final agency = (leg['agency'] as String? ?? '').toLowerCase();
+  final line = (leg['line'] as String? ?? '').trim();
+  return agency.contains('flix') || RegExp(r'^FLX\b|flix', caseSensitive: false).hasMatch(line);
+}
+
 /// [fromName]/[toName]: tên hiển thị khi ga đi/ga đến là tọa độ (ví dụ vị trí hiện tại).
 Json normalizePlan(Json raw, {String? fromName, String? toName}) {
   final labels = placeLabels(fromName: fromName, toName: toName);
+  final journeys = [
+    for (final it in (raw['itineraries'] as List? ?? const [])) normalizeItinerary(it as Json, labels),
+  ].where((j) => !(j['legs'] as List<Json>).any(_isFlixLeg)).toList();
   return {
     'from': raw['from'] == null ? null : placeName(raw['from'] as Json, labels),
     'to': raw['to'] == null ? null : placeName(raw['to'] as Json, labels),
-    'journeys': [for (final it in (raw['itineraries'] as List? ?? const [])) normalizeItinerary(it as Json, labels)],
+    'journeys': journeys,
     'laterCursor': raw['nextPageCursor'],
     'earlierCursor': raw['previousPageCursor'],
   };

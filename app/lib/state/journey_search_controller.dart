@@ -23,8 +23,8 @@ Future<Station> resolveStation(JourneyRepository repo, Station s) async {
 
 const _unexpected = 'Đã có lỗi khi đọc dữ liệu chuyến tàu. Bác/Cô/Chú vui lòng thử lại sau giây lát.';
 
-bool _matchesFilters(Journey j, {required Set<TransitGroup> modes, required bool excludeFlixBus}) {
-  if (excludeFlixBus && j.usesFlixBus) return false;
+bool _matchesFilters(Journey j, {required Set<TransitGroup> modes, bool excludeFlixBus = true}) {
+  if (j.usesFlix) return false;
   if (modes.isNotEmpty && !modes.contains(TransitGroup.fast) && j.usesFastTrain) return false;
   return true;
 }
@@ -63,8 +63,15 @@ class JourneySearchController extends ChangeNotifier {
   /// Loại phương tiện được chọn (mặc định: tất cả).
   Set<TransitGroup> modes = TransitGroup.values.toSet();
 
-  /// Loại bỏ FlixBus / xe khách đường dài (COACH) khỏi kết quả.
-  bool excludeFlixBus = false;
+  /// Bỏ FlixBus và FlixTrain trên toàn hệ thống.
+  bool excludeFlixBus = true;
+
+  bool get slowOnly => !modes.contains(TransitGroup.fast);
+
+  void setSlowOnly(bool slow) {
+    modes = slow ? {TransitGroup.regional, TransitGroup.local} : TransitGroup.values.toSet();
+    notifyListeners();
+  }
 
   bool loading = false;
   bool loadingMore = false;
@@ -270,7 +277,7 @@ class AlternativeRequest {
     required this.time,
     this.excludeId,
     this.modes = const {},
-    this.excludeFlixBus = false,
+    this.excludeFlixBus = true,
   });
   final String title;
   final Station from;

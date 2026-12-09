@@ -4,12 +4,13 @@ import '../../domain/models/station.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Hàng chọn ga nằm trong khung hợp nhất: biểu tượng + nhãn "GA ĐI (Abfahrt)" / "GA ĐẾN (Ankunft)" + tên ga.
+/// Hàng chọn ga nằm trong khung hợp nhất: khi chưa chọn hiện nhãn "GA ĐI" / "GA ĐẾN";
+/// khi đã chọn chỉ hiện tên ga gọn gàng như Design System (StationRow.jsx).
 class StationRow extends StatelessWidget {
   const StationRow({
     super.key,
     required this.label,
-    required this.labelDe,
+    this.labelDe,
     required this.station,
     required this.icon,
     required this.iconColor,
@@ -18,7 +19,7 @@ class StationRow extends StatelessWidget {
   });
 
   final String label;
-  final String labelDe;
+  final String? labelDe;
   final Station? station;
   final IconData icon;
   final Color iconColor;
@@ -55,14 +56,17 @@ class StationRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        '${label.toUpperCase()} ($labelDe)',
-                        style: t.labelSmall?.copyWith(
-                          color: AppColors.inkMuted,
-                          fontWeight: FontWeight.w600,
+                      if (s == null) ...[
+                        Text(
+                          label.toUpperCase(),
+                          style: t.labelSmall?.copyWith(
+                            color: AppColors.inkMuted,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.3,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
+                        const SizedBox(height: 2),
+                      ],
                       Text(
                         s?.name ?? 'Bấm để chọn ga',
                         style: t.titleMedium?.copyWith(

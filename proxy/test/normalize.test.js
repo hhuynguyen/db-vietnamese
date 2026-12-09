@@ -183,3 +183,43 @@ test('lấy đường ray từ description khi track và scheduledTrack trống'
   assert.equal(mk({ description: 'Gleis 9-10' }), null);
   assert.equal(mk({ track: '7', description: 'Gleis 4' }), '7');
 });
+
+test('normalizePlan bỏ các hành trình FlixBus và FlixTrain', () => {
+  const out = normalizePlan({
+    itineraries: [
+      {
+        startTime: '2026-12-08T10:00:00Z',
+        endTime: '2026-12-08T12:00:00Z',
+        duration: 7200,
+        legs: [
+          {
+            mode: 'LONG_DISTANCE',
+            routeShortName: 'FLX 20',
+            agencyName: 'FlixTrain',
+            duration: 7200,
+            from: stop('Berlin Hbf'),
+            to: stop('Köln Hbf'),
+          },
+        ],
+      },
+      {
+        startTime: '2026-12-08T10:00:00Z',
+        endTime: '2026-12-08T13:00:00Z',
+        duration: 10800,
+        legs: [
+          {
+            mode: 'COACH',
+            routeShortName: '042',
+            agencyName: 'FlixBus',
+            duration: 10800,
+            from: stop('Berlin ZOB'),
+            to: stop('Köln'),
+          },
+        ],
+      },
+      delayedItinerary(),
+    ],
+  });
+  assert.equal(out.journeys.length, 1);
+  assert.deepEqual(out.journeys[0].lines, ['ICE 1005', 'RE 1']);
+});

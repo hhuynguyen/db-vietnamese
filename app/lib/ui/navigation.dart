@@ -16,7 +16,7 @@ class AppNavigator {
     required this.repo,
     required this.settings,
     this.modes = const {},
-    this.excludeFlixBus = false,
+    this.excludeFlixBus = true,
     this.gleisService,
   });
   final JourneyRepository repo;

@@ -45,13 +45,14 @@ void main() {
     await tester.pumpWidget(TauDucApp(repo: FakeRepo(), settings: settings, tickets: makeTickets()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bác muốn đi tàu từ đâu?'), findsOneWidget);
+    expect(find.text('TÌM CHUYẾN TÀU'), findsOneWidget);
     await tester.tap(find.text('Vé Của Tôi').last);
     await tester.pumpAndSettle();
-    expect(find.text('Vé Đang Lưu Trên Máy'), findsOneWidget);
     expect(find.text('Thêm Vé Mới'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Thông tin ứng dụng'));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thông tin ứng dụng'));
     await tester.pumpAndSettle();
     expect(find.textContaining('BahnVN (Đi Tàu Dễ)'), findsOneWidget);
     expect(find.textContaining('transitous.org/sources'), findsOneWidget);

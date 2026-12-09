@@ -7,7 +7,14 @@ enum ChipTone { ok, danger, change, neutral }
 
 /// Nhãn trạng thái: luôn có biểu tượng + chữ (không chỉ dựa vào màu).
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.text, required this.tone, this.icon, this.solid = false});
+  const StatusChip({
+    super.key,
+    required this.text,
+    required this.tone,
+    this.icon,
+    this.solid = false,
+    this.plain = false,
+  });
 
   final String text;
   final ChipTone tone;
@@ -15,6 +22,9 @@ class StatusChip extends StatelessWidget {
 
   /// Nền đặc (dùng cho "Hủy chuyến") để nổi bật nhất.
   final bool solid;
+
+  /// Dạng chữ gọn không đóng khung (dùng trên thẻ chuyến theo Design System).
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +41,30 @@ class StatusChip extends StatelessWidget {
       ChipTone.change => Icons.swap_horiz,
       ChipTone.neutral => Icons.schedule,
     };
+    if (plain) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon ?? defaultIcon, color: fg, size: iconSize(context, 22)),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: fg, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: solid ? fg : bg,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: fg, width: 1),
       ),
       child: Row(
@@ -66,7 +95,7 @@ class JourneyDateBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: AppColors.primary, width: 1),
       ),
       child: Row(

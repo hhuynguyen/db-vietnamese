@@ -51,8 +51,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('A++'), findsOneWidget);
-          expect(find.text('Bác muốn đi tàu từ đâu?'), findsOneWidget);
+          expect(find.byTooltip('Menu'), findsOneWidget);
+          expect(find.text('TÌM CHUYẾN TÀU'), findsOneWidget);
 
           // Mở màn chọn ga đi, chọn München Hbf; chọn ga đến qua màn hình tìm ga, rồi tìm chuyến.
           await tapVisible(tester, find.text('Bấm để chọn ga').first);
@@ -97,11 +97,11 @@ void main() {
           final detailList = find
               .descendant(of: find.byType(JourneyDetailScreen), matching: find.byType(Scrollable))
               .first;
-          for (var i = 0; i < 40 && !_found(find.textContaining('Gleiswechsel')); i++) {
+          for (var i = 0; i < 40 && !_found(find.textContaining('➔ Cửa', findRichText: true)); i++) {
             await tester.drag(detailList, const Offset(0, -150));
             await tester.pump();
           }
-          expect(find.textContaining('Gleiswechsel'), findsWidgets);
+          expect(find.textContaining('➔ Cửa', findRichText: true), findsWidgets);
           for (var i = 0; i < 40 && !_found(find.textContaining('trạm dừng ở giữa')); i++) {
             await tester.drag(detailList, const Offset(0, -150));
             await tester.pump();
@@ -127,12 +127,16 @@ void main() {
     final settings = await makeSettings();
     await tester.pumpWidget(TauDucApp(repo: FakeRepo(), settings: settings, tickets: makeTickets()));
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.bySemanticsLabel('Cỡ chữ rất lớn'));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cỡ chữ hiển thị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Cỡ chữ rất lớn'));
     await tester.pumpAndSettle();
     expect(settings.fontLevel, FontLevel.extraLarge);
     final reopened = await reopenSettings();
     expect(reopened.fontLevel, FontLevel.extraLarge);
-    final ctx = tester.element(find.text('Bác muốn đi tàu từ đâu?'));
+    final ctx = tester.element(find.text('TÌM CHUYẾN TÀU'));
     expect(MediaQuery.textScalerOf(ctx).scale(10), closeTo(15, 0.01));
   });
 

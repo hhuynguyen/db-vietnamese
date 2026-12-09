@@ -12,7 +12,6 @@ import '../../domain/models/ticket.dart';
 import '../../state/tickets_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_header.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/ticket_card.dart';
 import 'add_ticket_screen.dart';
@@ -204,14 +203,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          const SectionIntro(
-            eyebrow: 'Vé của tôi',
-            title: 'Vé Đang Lưu Trên Máy',
-            subtitle: 'Không cần tài khoản, lưu thẳng vào điện thoại.',
-          ),
-          const SizedBox(height: 20),
           AddTicketTile(onTap: _addTicket),
           const SizedBox(height: 20),
           if (_c.error != null) ...[

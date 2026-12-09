@@ -119,14 +119,13 @@ export function geocode(text, opts) {
 export const MODE_GROUPS = {
   fast: ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL'],
   regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN'],
-  local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'COACH', 'FERRY'],
+  local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'FERRY'],
 };
 
-export function transitModesFor(groups, { excludeFlixBus = false } = {}) {
+export function transitModesFor(groups) {
   const allOrEmpty = !groups || groups.length === 0 || groups.length >= Object.keys(MODE_GROUPS).length;
-  if (!excludeFlixBus && allOrEmpty) return undefined;
   const effective = allOrEmpty ? Object.keys(MODE_GROUPS) : groups;
-  const list = effective.flatMap((g) => MODE_GROUPS[g] ?? []).filter((m) => !excludeFlixBus || m !== 'COACH');
+  const list = effective.flatMap((g) => MODE_GROUPS[g] ?? []).filter((m) => m !== 'COACH');
   return [...new Set(list)].join(',');
 }
 
@@ -135,7 +134,7 @@ export function transitModesFor(groups, { excludeFlixBus = false } = {}) {
  * cursor: nextPageCursor/previousPageCursor từ lần gọi trước (chuyến sau/chuyến trước).
  * modes: mảng nhóm 'fast' | 'regional' | 'local'.
  */
-export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, excludeFlixBus = false, numItineraries = 5 }, opts) {
+export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, numItineraries = 5 }, opts) {
   return getJson(
     '/v5/plan',
     {
@@ -145,7 +144,7 @@ export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, exclud
       arriveBy: arriveBy ? 'true' : undefined,
       pageCursor: cursor,
       numItineraries,
-      transitModes: transitModesFor(modes, { excludeFlixBus }),
+      transitModes: transitModesFor(modes),
       joinInterlinedLegs: 'true',
     },
     { ttlMs: CACHE_TTL_MS, ...opts },

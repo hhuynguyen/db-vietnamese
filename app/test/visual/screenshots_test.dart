@@ -126,13 +126,15 @@ void main() {
       await tester.tap(find.text('Vé Của Tôi').last);
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        final ctx = tester.element(find.text('Vé Đang Lưu Trên Máy'));
+        final ctx = tester.element(find.text('Thêm Vé Mới'));
         await precacheImage(FileImage(File(qr)), ctx);
       });
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_7_tickets.png'));
 
-      await tester.tap(find.byTooltip('Thông tin ứng dụng'));
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thông tin ứng dụng'));
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_8_about.png'));
     });

@@ -178,6 +178,7 @@ class Leg {
   );
 
   static final _fastLinePattern = RegExp(r'^(ICE|IC|EC|ECE|TGV|RJ|RJX|NJ|FLX|EST)\b', caseSensitive: false);
+  static final _flixTrainPattern = RegExp(r'^FLX\b|flixtrain', caseSensitive: false);
   static final _sevPrefixPattern = RegExp(r'^SEV\b', caseSensitive: false);
   static final _railLinePattern = RegExp(r'^(RE|RB|S|ICE|IC|EC|ECE|IRE|MEX|FEX|U)\s*\d+', caseSensitive: false);
 
@@ -218,6 +219,17 @@ class Leg {
     final l = (line ?? '').toLowerCase();
     return a.contains('flixbus') || l.contains('flixbus') || (mode == 'BUS' && a.contains('flix'));
   }
+
+  bool get isFlixTrain {
+    if (isWalk) return false;
+    final a = (agency ?? '').toLowerCase();
+    final l = (line ?? '').trim();
+    if (a.contains('flixtrain')) return true;
+    if (mode != 'BUS' && mode != 'COACH' && a.contains('flix')) return true;
+    return l.isNotEmpty && _flixTrainPattern.hasMatch(l);
+  }
+
+  bool get isFlix => isFlixBus || isFlixTrain;
 
   factory Leg.fromJson(Map<String, dynamic> j) => Leg(
     kind: j['kind'] == 'walk' ? LegKind.walk : LegKind.transit,
@@ -325,6 +337,7 @@ class Journey {
   Leg? get firstTransit => transitLegs.isEmpty ? null : transitLegs.first;
   bool get usesFastTrain => transitLegs.any((l) => l.isFastTrain);
   bool get usesFlixBus => transitLegs.any((l) => l.isFlixBus);
+  bool get usesFlix => transitLegs.any((l) => l.isFlix);
 
   Journey copyWith({List<Leg>? legs, bool? trackChanged}) => Journey(
     id: id,

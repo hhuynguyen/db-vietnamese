@@ -17,7 +17,7 @@ class FontSizeBar extends StatelessWidget {
         builder: (context, _) => Container(
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: AppColors.outline, width: 1),
           ),
           clipBehavior: Clip.antiAlias,

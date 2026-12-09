@@ -74,6 +74,10 @@ void main() {
     expect(busFlix.isFlixBus, isTrue);
     expect(ice.isFlixBus, isFalse);
     expect(flixTrain.isFlixBus, isFalse);
+    expect(flixTrain.isFlixTrain, isTrue);
+    expect(flixTrain.isFlix, isTrue);
+    expect(coach.isFlix, isTrue);
+    expect(ice.isFlix, isFalse);
 
     Journey wrap(List<Leg> legs) => Journey(
       id: 'j',
@@ -93,6 +97,9 @@ void main() {
     expect(wrap([coach]).usesFlixBus, isTrue);
     expect(wrap([ice, busFlix]).usesFlixBus, isTrue);
     expect(wrap([ice, flixTrain]).usesFlixBus, isFalse);
+    expect(wrap([ice, flixTrain]).usesFlix, isTrue);
+    expect(wrap([coach]).usesFlix, isTrue);
+    expect(wrap([ice]).usesFlix, isFalse);
 
     final ic = leg(mode: 'REGIONAL_RAIL', line: 'IC 2012', agency: 'DB Fernverkehr AG');
     final ec = leg(mode: 'RAIL', line: 'EC 8', agency: 'DB Fernverkehr AG');
