@@ -1,5 +1,5 @@
 // Cloudflare Worker (bahn-gleis-proxy): tra cứu đường ray & đổi ray (Gleis / Gleiswechsel)
-// qua DB OpenBoards v1 (POST /departures), tự động tra mã EVA từ tên ga bằng DB IRIS Timetable Station API.
+// qua DB OpenBoards v1 (POST /departures), tự động tra mã EVA từ tên ga bằng bảng KNOWN_EVA + DB IRIS Timetable API.
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -9,34 +9,73 @@ const CORS_HEADERS = {
 
 const KNOWN_EVA = {
   'münchen hbf': '8000261',
-  'münchen hauptbahnhof': '8000261',
+  'münchen ost': '8000262',
+  'münchen-pasing': '8004158',
   'frankfurt (main) hbf': '8000105',
   'frankfurt hbf': '8000105',
+  'frankfurt (main) süd': '8002041',
+  'frankfurt (m) flughafen fernbf': '8070003',
+  'frankfurt flughafen fernbahnhof': '8070003',
   'köln hbf': '8000207',
-  'köln hauptbahnhof': '8000207',
+  'köln messe/deutz': '8003368',
+  'köln messe/deutz gl. 11-12': '8003368',
+  'köln/bonn flughafen': '8003330',
+  'siegburg/bonn': '8005556',
   'berlin hbf': '8011160',
-  'berlin hauptbahnhof': '8011160',
+  'berlin ostbahnhof': '8010255',
+  'berlin südkreuz': '8011113',
+  'berlin gesundbrunnen': '8011102',
+  'berlin spandau': '8010404',
   'bochum hbf': '8000041',
   'dortmund hbf': '8000080',
   'düsseldorf hbf': '8000085',
+  'düsseldorf flughafen': '8000082',
   'duisburg hbf': '8000086',
   'essen hbf': '8000098',
   'hamburg hbf': '8002549',
+  'hamburg-altona': '8002553',
+  'hamburg dammtor': '8002548',
+  'hamburg-harburg': '8000147',
   'hannover hbf': '8000152',
   'stuttgart hbf': '8000096',
+  'karlsruhe hbf': '8000191',
+  'mannheim hbf': '8000244',
+  'heidelberg hbf': '8000156',
+  'freiburg (breisgau) hbf': '8000107',
+  'ulm hbf': '8000170',
+  'mainz hbf': '8000240',
+  'koblenz hbf': '8000206',
+  'trier hbf': '8000134',
+  'saarbrücken hbf': '8000323',
+  'bonn hbf': '8000044',
+  'aachen hbf': '8000001',
+  'wuppertal hbf': '8000266',
+  'bielefeld hbf': '8000036',
+  'bremen hbf': '8000050',
+  'leipzig hbf': '8010205',
+  'dresden hbf': '8010085',
+  'erfurt hbf': '8010101',
+  'darmstadt hbf': '8000068',
+  'wiesbaden hbf': '8000250',
+  'kassel-wilhelmshöhe': '8003200',
   'nürnberg hbf': '8000284',
+  'würzburg hbf': '8000260',
+  'regensburg hbf': '8000309',
   'augsburg hbf': '8000013',
   'münster hbf': '8000263',
   'münster (westf) hbf': '8000263',
-  'münster hauptbahnhof': '8000263',
   'osnabrück hbf': '8000294',
-  'osnabrück hauptbahnhof': '8000294',
+  'paderborn hbf': '8000297',
+  'hamm (westf) hbf': '8000149',
+  'hagen hbf': '8000142',
+  'gelsenkirchen hbf': '8000118',
+  'oberhausen hbf': '8000286',
+  'mönchengladbach hbf': '8000253',
+  'krefeld hbf': '8000211',
+  'solingen hbf': '8000087',
   'gießen': '8000124',
-  'gießen bahnhof': '8000124',
   'friedberg (hessen)': '8000111',
-  'friedberg (hessen) bahnhof': '8000111',
   'hanau hbf': '8000150',
-  'hanau hauptbahnhof': '8000150',
 };
 
 function json(body, status = 200, extraHeaders = {}) {
@@ -50,25 +89,54 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
+function normalizeStationKey(s) {
+  return String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/,/g, ' ')
+    .replace(/\s*\(tief\)\s*/gi, ' ')
+    .replace(/\bhauptbahnhof\b/gi, 'hbf')
+    .replace(/\s+(bf|bahnhof)$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function stationCandidates(station) {
   const s = String(station || '').trim();
   if (!s) return [];
-  const out = [s];
-  const hbf = s.replace(/\s+Hauptbahnhof\b/gi, ' Hbf').trim();
-  if (hbf !== s) out.push(hbf);
-  const noParens = hbf.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  if (noParens && !out.includes(noParens)) out.push(noParens);
+  const out = [];
+  const push = (v) => {
+    const t = v.replace(/\s+/g, ' ').trim();
+    if (t && !out.includes(t)) out.push(t);
+  };
+  const noCommas = s.replace(/,/g, ' ');
+  const hbf = noCommas.replace(/\bHauptbahnhof\b/gi, 'Hbf');
+  const noTief = hbf.replace(/\s*\(tief\)\s*/gi, ' ');
+  const strippedBf = noTief.replace(/\s+(?:Bf|Bahnhof)$/gi, '');
+  const noParens = strippedBf.replace(/\s*\([^)]*\)\s*/g, ' ');
+
+  push(s);
+  push(noCommas);
+  push(hbf);
+  push(noTief);
+  push(strippedBf);
+  push(noParens);
   return out;
 }
 
 async function resolveEva(rawEva, station, ctx) {
   if (/^\d{7}$/.test(rawEva)) return rawEva;
-  const known = KNOWN_EVA[station.toLowerCase()];
-  if (known) return known;
   if (!station) return null;
 
+  const key = normalizeStationKey(station);
+  if (KNOWN_EVA[key]) return KNOWN_EVA[key];
+  const rawLower = station.trim().toLowerCase();
+  if (KNOWN_EVA[rawLower]) return KNOWN_EVA[rawLower];
+  const asciiAe = key.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+  if (KNOWN_EVA[asciiAe]) return KNOWN_EVA[asciiAe];
+
   const cache = caches.default;
-  const evaCacheKey = new Request(`https://eva-cache.internal/${encodeURIComponent(station.toLowerCase())}`);
+  const evaCacheKey = new Request(`https://eva-cache.internal/${encodeURIComponent(key)}`);
   const cached = await cache.match(evaCacheKey);
   if (cached) {
     const val = await cached.text();
@@ -76,6 +144,8 @@ async function resolveEva(rawEva, station, ctx) {
   }
 
   for (const q of stationCandidates(station)) {
+    // IRIS API trả 404 nếu URL path có ký tự '/' kể cả khi encode %2F.
+    if (q.includes('/')) continue;
     try {
       const irisUrl = `https://iris.noncd.db.de/iris-tts/timetable/station/${encodeURIComponent(q)}`;
       const res = await fetch(irisUrl, { headers: { Accept: 'application/xml' } });

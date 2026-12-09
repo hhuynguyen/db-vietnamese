@@ -223,3 +223,26 @@ test('normalizePlan bỏ các hành trình FlixBus và FlixTrain', () => {
   assert.equal(out.journeys.length, 1);
   assert.deepEqual(out.journeys[0].lines, ['ICE 1005', 'RE 1']);
 });
+
+test('bổ sung tên thành phố khi trạm chỉ ghi "Hauptbahnhof"', async () => {
+  const { qualifyGenericStationName, normalizeStation } = await import('../src/normalize.js');
+  assert.equal(
+    qualifyGenericStationName('Hauptbahnhof', { stopId: 'de-DELFI_de:08111:6118:0:1' }),
+    'Stuttgart Hauptbahnhof',
+  );
+  assert.equal(
+    qualifyGenericStationName('Karlsruhe Hauptbahnhof', { stopId: 'de-DELFI_de:08212:100' }),
+    'Karlsruhe Hauptbahnhof',
+  );
+  assert.equal(
+    normalizeStation({
+      id: 'de-DELFI_de:08111:6118',
+      name: 'Hauptbahnhof',
+      areas: [{ name: 'Stuttgart', default: true }],
+      lat: 48.78,
+      lon: 9.18,
+      country: 'DE',
+    }).name,
+    'Stuttgart Hauptbahnhof',
+  );
+});

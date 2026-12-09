@@ -93,9 +93,78 @@ export function hexColor(v) {
   return /^[0-9a-fA-F]{6}$/.test(h) ? `#${h.toUpperCase()}` : null;
 }
 
+const AGS_CITY = {
+  '08111': 'Stuttgart',
+  '09162': 'München',
+  '06412': 'Frankfurt (Main)',
+  '05315': 'Köln',
+  '11000': 'Berlin',
+  '02000': 'Hamburg',
+  '05111': 'Düsseldorf',
+  '05113': 'Essen',
+  '05913': 'Dortmund',
+  '05911': 'Bochum',
+  '05112': 'Duisburg',
+  '05124': 'Wuppertal',
+  '05314': 'Bonn',
+  '05334': 'Aachen',
+  '05515': 'Münster',
+  '05711': 'Bielefeld',
+  '08212': 'Karlsruhe',
+  '08222': 'Mannheim',
+  '08221': 'Heidelberg',
+  '08311': 'Freiburg',
+  '08421': 'Ulm',
+  '07315': 'Mainz',
+  '07111': 'Koblenz',
+  '07211': 'Trier',
+  '10041': 'Saarbrücken',
+  '06414': 'Wiesbaden',
+  '06411': 'Darmstadt',
+  '06611': 'Kassel',
+  '09564': 'Nürnberg',
+  '09761': 'Augsburg',
+  '09663': 'Würzburg',
+  '09362': 'Regensburg',
+  '03241': 'Hannover',
+  '03404': 'Osnabrück',
+  '03101': 'Braunschweig',
+  '04011': 'Bremen',
+  '14713': 'Leipzig',
+  '14612': 'Dresden',
+  '14511': 'Chemnitz',
+  '16051': 'Erfurt',
+  '15003': 'Magdeburg',
+  '15002': 'Halle (Saale)',
+  '01002': 'Kiel',
+  '01003': 'Lübeck',
+  '13003': 'Rostock',
+  '12054': 'Potsdam',
+};
+
+const GENERIC_STATION_NAME = /^(hauptbahnhof|hbf|bahnhof|zob|busbahnhof)(\s*\([^)]*\))?$/i;
+
+function cityFromIds(parentId, stopId) {
+  for (const raw of [parentId, stopId]) {
+    if (!raw || typeof raw !== 'string') continue;
+    const m = /de:(\d{5}):/.exec(raw);
+    if (m && AGS_CITY[m[1]]) return AGS_CITY[m[1]];
+  }
+  return null;
+}
+
+export function qualifyGenericStationName(name, { stopId, parentId, city } = {}) {
+  if (typeof name !== 'string') return name;
+  const trimmed = name.trim();
+  if (!GENERIC_STATION_NAME.test(trimmed)) return name;
+  const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : cityFromIds(parentId, stopId);
+  if (!resolvedCity) return name;
+  return `${resolvedCity} ${trimmed}`;
+}
+
 function stop(s) {
   return {
-    name: s.name,
+    name: qualifyGenericStationName(s.name, { stopId: s.stopId, parentId: s.parentId }),
     stopId: s.stopId ?? null,
     arrival: s.arrival || s.scheduledArrival ? timePoint(s.scheduledArrival, s.arrival, true) : null,
     departure: s.departure || s.scheduledDeparture ? timePoint(s.scheduledDeparture, s.departure, true) : null,
@@ -110,8 +179,10 @@ export const DEFAULT_PLACE_LABELS = { START: 'Điểm xuất phát', END: 'Đi�
 /** Đổi "START"/"END" của điểm tọa độ (không có stopId) thành tên dễ hiểu, ví dụ "Vị trí hiện tại". */
 export function placeName(p, labels = DEFAULT_PLACE_LABELS) {
   const name = p?.name;
-  if (p?.stopId || (name !== 'START' && name !== 'END')) return name;
-  return labels[name] || DEFAULT_PLACE_LABELS[name];
+  if (!p?.stopId && (name === 'START' || name === 'END')) {
+    return labels[name] || DEFAULT_PLACE_LABELS[name];
+  }
+  return qualifyGenericStationName(name, { stopId: p?.stopId, parentId: p?.parentId });
 }
 
 /** Nhãn cho điểm đầu/cuối theo tọa độ; tên quá dài hoặc rỗng thì dùng mặc định. */
@@ -261,7 +332,7 @@ export function normalizeStation(s) {
   const city = (s.areas ?? []).find((a) => a.default)?.name ?? null;
   return {
     id: s.id,
-    name: s.name,
+    name: qualifyGenericStationName(s.name, { stopId: s.id, parentId: s.parentId, city }),
     city,
     lat: s.lat,
     lon: s.lon,

@@ -123,6 +123,30 @@ void main() {
     expect((journeys.single as Map)['lines'], ['ICE 540']);
   });
 
+  test('bổ sung tên thành phố khi trạm chỉ ghi "Hauptbahnhof" dựa vào mã AGS hoặc city', () {
+    expect(
+      qualifyGenericStationName('Hauptbahnhof', stopId: 'de-DELFI_de:08111:6118:0:1'),
+      'Stuttgart Hauptbahnhof',
+    );
+    expect(
+      qualifyGenericStationName('Karlsruhe Hauptbahnhof', stopId: 'de-DELFI_de:08212:100'),
+      'Karlsruhe Hauptbahnhof',
+    );
+    expect(
+      normalizeStation({
+        'id': 'de-DELFI_de:08111:6118',
+        'name': 'Hauptbahnhof',
+        'areas': [
+          {'name': 'Stuttgart', 'default': true},
+        ],
+        'lat': 48.78,
+        'lon': 9.18,
+        'country': 'DE',
+      })['name'],
+      'Stuttgart Hauptbahnhof',
+    );
+  });
+
   test('lấy đường ray từ description khi track và scheduledTrack trống', () {
     Map<String, dynamic> legWithDesc({String? track, String? scheduledTrack, String? desc}) => normalizeLeg({
       'mode': 'REGIONAL_RAIL',

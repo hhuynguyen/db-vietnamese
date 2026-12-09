@@ -167,7 +167,25 @@ void main() {
       departureTime: DateTime.utc(2026, 12, 9, 2, 17, 45),
     );
     expect(info?.effectiveGleis, '3');
+    expect(sent?.queryParameters['eva'], '8000041');
     expect(sent?.queryParameters['station'], 'Bochum Hbf');
     expect(sent?.queryParameters['time'], '2026-12-09T02:17:00.000Z');
+  });
+
+  test('tự động quy đổi mã EVA 7 số cho các ga lớn từ tên Transitous (Mainz, Köln Messe/Deutz, Osnabrück)', () async {
+    final sentEvas = <String?>[];
+    final svc = DbGleisService(
+      baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
+      client: MockClient((req) async {
+        sentEvas.add(req.url.queryParameters['eva']);
+        return http.Response(jsonEncode({'planned_gleis': '4', 'actual_gleis': '4', 'is_changed': false}), 200);
+      }),
+    );
+
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:07315:100', trainName: 'RB26', stationName: 'Mainz, Hauptbahnhof');
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:05315:100', trainName: 'RE9', stationName: 'Köln Messe/Deutz Bf');
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:03404:100', trainName: 'RE2', stationName: 'Osnabrück Hbf');
+
+    expect(sentEvas, ['8000240', '8003368', '8000294']);
   });
 }

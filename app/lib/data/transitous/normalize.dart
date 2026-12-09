@@ -88,13 +88,98 @@ String? hexColor(Object? v) {
   return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(h) ? '#${h.toUpperCase()}' : null;
 }
 
+const _agsCity = {
+  '08111': 'Stuttgart',
+  '09162': 'München',
+  '06412': 'Frankfurt (Main)',
+  '05315': 'Köln',
+  '11000': 'Berlin',
+  '02000': 'Hamburg',
+  '05111': 'Düsseldorf',
+  '05113': 'Essen',
+  '05913': 'Dortmund',
+  '05911': 'Bochum',
+  '05112': 'Duisburg',
+  '05124': 'Wuppertal',
+  '05314': 'Bonn',
+  '05334': 'Aachen',
+  '05515': 'Münster',
+  '05711': 'Bielefeld',
+  '08212': 'Karlsruhe',
+  '08222': 'Mannheim',
+  '08221': 'Heidelberg',
+  '08311': 'Freiburg',
+  '08421': 'Ulm',
+  '07315': 'Mainz',
+  '07111': 'Koblenz',
+  '07211': 'Trier',
+  '10041': 'Saarbrücken',
+  '06414': 'Wiesbaden',
+  '06411': 'Darmstadt',
+  '06611': 'Kassel',
+  '09564': 'Nürnberg',
+  '09761': 'Augsburg',
+  '09663': 'Würzburg',
+  '09362': 'Regensburg',
+  '03241': 'Hannover',
+  '03404': 'Osnabrück',
+  '03101': 'Braunschweig',
+  '04011': 'Bremen',
+  '14713': 'Leipzig',
+  '14612': 'Dresden',
+  '14511': 'Chemnitz',
+  '16051': 'Erfurt',
+  '15003': 'Magdeburg',
+  '15002': 'Halle (Saale)',
+  '01002': 'Kiel',
+  '01003': 'Lübeck',
+  '13003': 'Rostock',
+  '12054': 'Potsdam',
+};
+
+final _genericStationName = RegExp(
+  r'^(hauptbahnhof|hbf|bahnhof|zob|busbahnhof)(\s*\([^)]*\))?$',
+  caseSensitive: false,
+);
+final _agsCode = RegExp(r'de:(\d{5}):');
+
+String? _cityFromIds(String? parentId, String? stopId) {
+  for (final raw in [parentId, stopId]) {
+    if (raw == null || raw.isEmpty) continue;
+    final m = _agsCode.firstMatch(raw);
+    if (m != null) {
+      final city = _agsCity[m.group(1)];
+      if (city != null) return city;
+    }
+  }
+  return null;
+}
+
+/// Bổ sung tên thành phố nếu GTFS/DELFI chỉ trả "Hauptbahnhof" (vd "Hauptbahnhof" + mã 08111 -> "Stuttgart Hauptbahnhof").
+String? qualifyGenericStationName(String? name, {String? stopId, String? parentId, String? city}) {
+  if (name == null) return null;
+  final trimmed = name.trim();
+  if (!_genericStationName.hasMatch(trimmed)) return name;
+  final resolvedCity = (city != null && city.trim().isNotEmpty)
+      ? city.trim()
+      : _cityFromIds(parentId, stopId);
+  if (resolvedCity == null || resolvedCity.isEmpty) return name;
+  return '$resolvedCity $trimmed';
+}
+
 /// Tên mặc định cho điểm theo tọa độ (MOTIS đặt tên "START"/"END").
 const defaultPlaceLabels = {'START': 'Điểm xuất phát', 'END': 'Điểm đến'};
 
 String? placeName(Json? p, Map<String, String> labels) {
   final name = p?['name'] as String?;
-  if (p?['stopId'] != null || (name != 'START' && name != 'END')) return name;
-  return labels[name] ?? defaultPlaceLabels[name];
+  if (p?['stopId'] == null && (name == 'START' || name == 'END')) {
+    return labels[name] ?? defaultPlaceLabels[name];
+  }
+  return qualifyGenericStationName(
+    name,
+    stopId: _str(p?['stopId']),
+    parentId: _str(p?['parentId']),
+  );
 }
 
 Map<String, String> placeLabels({String? fromName, String? toName}) {
@@ -106,7 +191,7 @@ Json _stop(Json s) {
   final arr = _str(s['arrival']) ?? _str(s['scheduledArrival']);
   final dep = _str(s['departure']) ?? _str(s['scheduledDeparture']);
   return {
-    'name': s['name'],
+    'name': qualifyGenericStationName(_str(s['name']), stopId: _str(s['stopId']), parentId: _str(s['parentId'])),
     'stopId': s['stopId'],
     'arrival': arr == null ? null : timePoint(_str(s['scheduledArrival']), _str(s['arrival']), true),
     'departure': dep == null ? null : timePoint(_str(s['scheduledDeparture']), _str(s['departure']), true),
@@ -287,5 +372,11 @@ Json normalizeStation(Json s) {
       break;
     }
   }
-  return {'id': s['id'], 'name': s['name'], 'city': city, 'lat': s['lat'], 'lon': s['lon'], 'country': s['country']};
+  final name = qualifyGenericStationName(
+    _str(s['name']),
+    stopId: _str(s['id']),
+    parentId: _str(s['parentId']),
+    city: city,
+  );
+  return {'id': s['id'], 'name': name, 'city': city, 'lat': s['lat'], 'lon': s['lon'], 'country': s['country']};
 }

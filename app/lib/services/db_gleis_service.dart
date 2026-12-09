@@ -44,6 +44,100 @@ class DbGleisService {
     return b;
   }
 
+  static final _eva7Pattern = RegExp(r'^\d{7}$');
+
+  static const _knownEva = <String, String>{
+    'münchen hbf': '8000261',
+    'münchen ost': '8000262',
+    'münchen-pasing': '8004158',
+    'frankfurt (main) hbf': '8000105',
+    'frankfurt hbf': '8000105',
+    'frankfurt (main) süd': '8002041',
+    'frankfurt (m) flughafen fernbf': '8070003',
+    'frankfurt flughafen fernbahnhof': '8070003',
+    'köln hbf': '8000207',
+    'köln messe/deutz': '8003368',
+    'köln messe/deutz gl. 11-12': '8003368',
+    'köln/bonn flughafen': '8003330',
+    'siegburg/bonn': '8005556',
+    'berlin hbf': '8011160',
+    'berlin ostbahnhof': '8010255',
+    'berlin südkreuz': '8011113',
+    'berlin gesundbrunnen': '8011102',
+    'berlin spandau': '8010404',
+    'bochum hbf': '8000041',
+    'dortmund hbf': '8000080',
+    'düsseldorf hbf': '8000085',
+    'düsseldorf flughafen': '8000082',
+    'duisburg hbf': '8000086',
+    'essen hbf': '8000098',
+    'hamburg hbf': '8002549',
+    'hamburg-altona': '8002553',
+    'hamburg dammtor': '8002548',
+    'hamburg-harburg': '8000147',
+    'hannover hbf': '8000152',
+    'stuttgart hbf': '8000096',
+    'karlsruhe hbf': '8000191',
+    'mannheim hbf': '8000244',
+    'heidelberg hbf': '8000156',
+    'freiburg (breisgau) hbf': '8000107',
+    'ulm hbf': '8000170',
+    'mainz hbf': '8000240',
+    'koblenz hbf': '8000206',
+    'trier hbf': '8000134',
+    'saarbrücken hbf': '8000323',
+    'bonn hbf': '8000044',
+    'aachen hbf': '8000001',
+    'wuppertal hbf': '8000266',
+    'bielefeld hbf': '8000036',
+    'bremen hbf': '8000050',
+    'leipzig hbf': '8010205',
+    'dresden hbf': '8010085',
+    'erfurt hbf': '8010101',
+    'darmstadt hbf': '8000068',
+    'wiesbaden hbf': '8000250',
+    'kassel-wilhelmshöhe': '8003200',
+    'nürnberg hbf': '8000284',
+    'würzburg hbf': '8000260',
+    'regensburg hbf': '8000309',
+    'augsburg hbf': '8000013',
+    'münster hbf': '8000263',
+    'münster (westf) hbf': '8000263',
+    'osnabrück hbf': '8000294',
+    'paderborn hbf': '8000297',
+    'hamm (westf) hbf': '8000149',
+    'hagen hbf': '8000142',
+    'gelsenkirchen hbf': '8000118',
+    'oberhausen hbf': '8000286',
+    'mönchengladbach hbf': '8000253',
+    'krefeld hbf': '8000211',
+    'solingen hbf': '8000087',
+    'gießen': '8000124',
+    'friedberg (hessen)': '8000111',
+    'hanau hbf': '8000150',
+  };
+
+  static String? _resolveKnownEva(String station) {
+    final trimmed = station.trim();
+    if (trimmed.isEmpty) return null;
+    final rawLower = trimmed.toLowerCase();
+    if (_knownEva.containsKey(rawLower)) return _knownEva[rawLower];
+    final normalized = rawLower
+        .replaceAll(',', ' ')
+        .replaceAll(RegExp(r'\s*\(tief\)\s*'), ' ')
+        .replaceAll(RegExp(r'\bhauptbahnhof\b'), 'hbf')
+        .replaceAll(RegExp(r'\s+(?:bf|bahnhof)$'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (_knownEva.containsKey(normalized)) return _knownEva[normalized];
+    final ascii = normalized
+        .replaceAll('ä', 'ae')
+        .replaceAll('ö', 'oe')
+        .replaceAll('ü', 'ue')
+        .replaceAll('ß', 'ss');
+    return _knownEva[ascii];
+  }
+
   /// Lấy thông tin đường ray cho ga [evaNumber] (hoặc [stationName]) và chuyến tàu [trainName].
   /// Trả về `null` nếu thiếu tham số, quá thời gian (3.5s) hoặc có lỗi.
   Future<GleisInfo?> fetchGleis({
@@ -52,9 +146,10 @@ class DbGleisService {
     String? stationName,
     DateTime? departureTime,
   }) async {
-    final eva = evaNumber.trim();
+    final rawEva = evaNumber.trim();
     final train = trainName.trim();
     final station = stationName?.trim() ?? '';
+    final eva = _eva7Pattern.hasMatch(rawEva) ? rawEva : (_resolveKnownEva(station) ?? rawEva);
     if ((eva.isEmpty && station.isEmpty) || train.isEmpty || _baseUrl.isEmpty) return null;
 
     final timeKey = departureTime == null
