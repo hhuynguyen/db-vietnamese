@@ -14,8 +14,9 @@ abstract final class AppInfo {
   static const transitousSourcesUrl = 'https://transitous.org/sources/';
   static const transitousUrl = 'https://transitous.org';
   static const osmCopyrightUrl = 'https://www.openstreetmap.org/copyright';
+  static const dbApiPortalUrl = 'https://developers.deutschebahn.com';
 
   static const osmNotice = 'Dữ liệu bản đồ & đường đi bộ © OpenStreetMap contributors';
   static const disclaimer =
-      'Thông tin chuyến tàu được cập nhật từ dữ liệu mở, vui lòng đối chiếu bảng điện tử tại ga thực tế.';
+      'Vui lòng luôn quan sát biển báo điện tử và loa thông báo thực tế tại nhà ga trước khi lên tàu.';
 }

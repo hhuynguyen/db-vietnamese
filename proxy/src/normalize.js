@@ -41,12 +41,19 @@ export function timePoint(planned, actual, hasRealtime) {
   };
 }
 
+function trackFromDescription(desc) {
+  if (typeof desc !== 'string') return null;
+  const m = /^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?)$/i.exec(desc.trim());
+  return m ? m[1] : null;
+}
+
 function trackInfo(place) {
   const track = place?.track || null;
   const planned = place?.scheduledTrack || null;
+  const fallback = !track && !planned ? trackFromDescription(place?.description) : null;
   return {
-    track: track ?? planned,
-    plannedTrack: planned ?? track,
+    track: track ?? planned ?? fallback,
+    plannedTrack: planned ?? track ?? fallback,
     trackChanged: Boolean(track && planned && track !== planned),
   };
 }

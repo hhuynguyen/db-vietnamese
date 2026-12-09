@@ -17,15 +17,22 @@ const noRouteMessage = 'Không tìm được lộ trình với hai ga này. Vui 
 /// Nhóm loại phương tiện dễ hiểu -> mã transitModes của Transitous (MOTIS).
 const modeGroups = {
   TransitGroup.fast: ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL'],
-  TransitGroup.regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN', 'RAIL'],
+  TransitGroup.regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN'],
   TransitGroup.local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'COACH', 'FERRY'],
 };
 
-/// Chọn không gì hoặc đủ cả 3 nhóm = mọi phương tiện (null).
-String? transitModesFor(Set<TransitGroup> groups) {
-  if (groups.isEmpty || groups.length >= TransitGroup.values.length) return null;
-  final ordered = groups.toList()..sort((a, b) => a.index.compareTo(b.index));
-  return {for (final g in ordered) ...modeGroups[g]!}.join(',');
+/// Chọn không gì hoặc đủ cả 3 nhóm = mọi phương tiện (null), trừ khi bật [excludeFlixBus] (loại 'COACH').
+String? transitModesFor(Set<TransitGroup> groups, {bool excludeFlixBus = false}) {
+  final allOrEmpty = groups.isEmpty || groups.length >= TransitGroup.values.length;
+  if (!excludeFlixBus && allOrEmpty) return null;
+  final effective = allOrEmpty ? TransitGroup.values.toSet() : groups;
+  final ordered = effective.toList()..sort((a, b) => a.index.compareTo(b.index));
+  final modes = <String>{
+    for (final g in ordered)
+      for (final m in modeGroups[g]!)
+        if (!excludeFlixBus || m != 'COACH') m,
+  };
+  return modes.join(',');
 }
 
 String? _coords(Station s) => s.hasCoordinates ? '${s.lat},${s.lon}' : null;
@@ -63,6 +70,7 @@ class TransitousJourneyRepository implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
   }) async {
     final fromCoord = _coords(from), toCoord = _coords(to);
     final fromPlace = from.id ?? fromCoord;
@@ -77,7 +85,7 @@ class TransitousJourneyRepository implements JourneyRepository {
       'time': time == null ? null : _minuteUtc(time),
       'pageCursor': c,
       'numItineraries': '5',
-      'transitModes': transitModesFor(modes),
+      'transitModes': transitModesFor(modes, excludeFlixBus: excludeFlixBus),
       'joinInterlinedLegs': 'true',
     };
 

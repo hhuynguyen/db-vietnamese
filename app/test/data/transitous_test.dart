@@ -56,6 +56,37 @@ void main() {
   test('loại phương tiện -> transitModes', () {
     expect(transitModesFor(TransitGroup.values.toSet()), isNull);
     expect(transitModesFor({TransitGroup.fast}), 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL');
+    final allWithoutFlix = transitModesFor(TransitGroup.values.toSet(), excludeFlixBus: true)!.split(',');
+    expect(allWithoutFlix, isNot(contains('COACH')));
+    expect(allWithoutFlix, containsAll(['HIGHSPEED_RAIL', 'REGIONAL_RAIL', 'SUBWAY', 'BUS']));
+    final localWithoutFlix = transitModesFor({TransitGroup.local}, excludeFlixBus: true)!.split(',');
+    expect(localWithoutFlix, isNot(contains('COACH')));
+    expect(localWithoutFlix, containsAll(['SUBWAY', 'TRAM', 'BUS', 'FERRY']));
+    final noFast = transitModesFor({TransitGroup.regional, TransitGroup.local})!.split(',');
+    expect(noFast, isNot(contains('RAIL')));
+    expect(noFast, isNot(contains('HIGHSPEED_RAIL')));
+    expect(noFast, isNot(contains('LONG_DISTANCE')));
+    expect(noFast, isNot(contains('NIGHT_RAIL')));
+  });
+
+  test('lấy đường ray từ description khi track và scheduledTrack trống', () {
+    Map<String, dynamic> legWithDesc({String? track, String? scheduledTrack, String? desc}) => normalizeLeg({
+      'mode': 'REGIONAL_RAIL',
+      'routeShortName': 'RE 3',
+      'duration': 1800,
+      'from': {
+        'name': 'Bochum Hbf',
+        'description': desc,
+        'track': track,
+        'scheduledTrack': scheduledTrack,
+      },
+      'to': {'name': 'Düsseldorf Hbf'},
+    });
+
+    expect((legWithDesc(desc: 'Gleis 4')['from'] as Map)['track'], '4');
+    expect((legWithDesc(desc: 'Bstg. 12a')['from'] as Map)['track'], '12a');
+    expect((legWithDesc(desc: 'Gleis 9-10')['from'] as Map)['track'], isNull);
+    expect((legWithDesc(track: '7', desc: 'Gleis 4')['from'] as Map)['track'], '7');
   });
 
   group('gọi thẳng Transitous', () {

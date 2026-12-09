@@ -59,4 +59,8 @@ test('nhóm loại tàu -> transitModes', () => {
   assert.equal(transitModesFor(['fast', 'regional', 'local']), undefined);
   assert.equal(transitModesFor(['fast']), 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL');
   assert.match(transitModesFor(['regional', 'local']), /REGIONAL_RAIL.*BUS/);
+  const noFast = transitModesFor(['regional', 'local']).split(',');
+  assert.ok(!noFast.includes('RAIL'));
+  assert.ok(!noFast.includes('HIGHSPEED_RAIL'));
+  assert.ok(!noFast.includes('LONG_DISTANCE'));
 });

@@ -32,19 +32,82 @@ class TicketsController extends ChangeNotifier {
     required String title,
     String? holder,
     DateTime? validUntil,
-  }) async {
-    final now = DateTime.now();
-    final id = 've_${now.microsecondsSinceEpoch}';
-    try {
+  }) => _insert(
+    title: title,
+    holder: holder,
+    validUntil: validUntil,
+    create: (id, now, cleanTitle, cleanHolder) async {
       final path = await _store.importImage(imageSourcePath, id);
-      final t = Ticket(
+      return Ticket(
         id: id,
-        title: title.trim().isEmpty ? 'Vé tàu' : title.trim(),
-        holder: holder == null || holder.trim().isEmpty ? null : holder.trim(),
+        title: cleanTitle,
+        holder: cleanHolder,
         validUntil: validUntil,
         imagePath: path,
         createdAt: now,
       );
+    },
+  );
+
+  /// Thêm vé mới từ dữ liệu tệp ảnh / trang PDF đã chuyển thành ảnh.
+  Future<bool> addFromBytes({
+    required Uint8List bytes,
+    required String ext,
+    required String title,
+    String? holder,
+    DateTime? validUntil,
+  }) => _insert(
+    title: title,
+    holder: holder,
+    validUntil: validUntil,
+    create: (id, now, cleanTitle, cleanHolder) async {
+      final path = await _store.importBytes(bytes, ext, id);
+      return Ticket(
+        id: id,
+        title: cleanTitle,
+        holder: cleanHolder,
+        validUntil: validUntil,
+        imagePath: path,
+        createdAt: now,
+      );
+    },
+  );
+
+  /// Thêm vé mới từ mã QR / Aztec đã quét.
+  Future<bool> addBarcode({
+    required String barcodeData,
+    required String barcodeFormat,
+    required String title,
+    String? holder,
+    DateTime? validUntil,
+  }) => _insert(
+    title: title,
+    holder: holder,
+    validUntil: validUntil,
+    create: (id, now, cleanTitle, cleanHolder) async => Ticket(
+      id: id,
+      title: cleanTitle,
+      holder: cleanHolder,
+      validUntil: validUntil,
+      imagePath: '',
+      createdAt: now,
+      barcodeData: barcodeData,
+      barcodeFormat: barcodeFormat,
+    ),
+  );
+
+  Future<bool> _insert({
+    required String title,
+    String? holder,
+    DateTime? validUntil,
+    required Future<Ticket> Function(String id, DateTime now, String cleanTitle, String? cleanHolder) create,
+  }) async {
+    final now = DateTime.now();
+    final id = 've_${now.microsecondsSinceEpoch}';
+    final cleanTitle = title.trim().isEmpty ? 'Vé tàu' : title.trim();
+    final cleanHolder = holder == null || holder.trim().isEmpty ? null : holder.trim();
+    try {
+      final t = await create(id, now, cleanTitle, cleanHolder);
       tickets = [t, ...tickets];
       await _store.save(tickets);
       error = null;

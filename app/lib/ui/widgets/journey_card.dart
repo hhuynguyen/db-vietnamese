@@ -17,6 +17,7 @@ class JourneyCard extends StatelessWidget {
     required this.onDetails,
     required this.onOtherTrains,
     required this.onFindAlternative,
+    this.now,
   });
 
   final Journey journey;
@@ -25,6 +26,7 @@ class JourneyCard extends StatelessWidget {
 
   /// Nhận lần đổi tàu gặp vấn đề (null nếu cả chuyến bị hủy).
   final void Function(Transfer? transfer) onFindAlternative;
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +34,17 @@ class JourneyCard extends StatelessWidget {
     final cancelled = j.status == JourneyStatus.cancelled;
     final first = j.firstTransit;
     final critical = j.criticalTransfer;
+    final dateLabel = journeyDateLabel(j, now: now);
 
     return Card(
+      shape: cancelled
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: const BorderSide(color: AppColors.danger, width: 1),
+            )
+          : null,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -54,15 +63,19 @@ class JourneyCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Semantics(
-              label: 'Đi lúc ${j.departure.actualText}, đến lúc ${j.arrival.actualText}',
+              label:
+                  'Đi lúc ${j.departure.actualText}, đến lúc ${j.arrival.actualText}'
+                  '${dateLabel == null ? '' : ', ngày $dateLabel'}',
               excludeSemantics: true,
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 10,
+                runSpacing: 6,
                 children: [
                   _Time(point: j.departure, cancelled: cancelled),
                   Icon(Icons.arrow_forward, size: iconSize(context, 30), color: AppColors.inkMuted),
                   _Time(point: j.arrival, cancelled: cancelled),
+                  if (dateLabel != null) JourneyDateBadge(label: dateLabel),
                 ],
               ),
             ),
@@ -93,6 +106,11 @@ class JourneyCard extends StatelessWidget {
                   label: const Text('Chi tiết'),
                 ),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: AppColors.ink,
+                    side: const BorderSide(color: AppColors.outline, width: 1),
+                  ),
                   onPressed: onOtherTrains,
                   icon: Icon(Icons.update, size: iconSize(context, 24)),
                   label: const Text('Tìm chuyến khác'),

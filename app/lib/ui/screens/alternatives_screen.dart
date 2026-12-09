@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/journey_card.dart';
+import '../widgets/sub_app_bar.dart';
 
 /// Danh sách lộ trình thay thế / các chuyến kế tiếp.
 class AlternativesScreen extends StatefulWidget {
@@ -31,36 +32,91 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
     final t = Theme.of(context).textTheme;
     final time = TimeOfDay.fromDateTime(req.time.toLocal()).format(context);
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 72,
-        backgroundColor: AppColors.background,
-        leading: IconButton(
-          iconSize: 30,
-          tooltip: 'Quay lại',
-          constraints: const BoxConstraints(minWidth: Touch.primary, minHeight: Touch.primary),
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text('Chuyến thay thế', style: t.headlineSmall),
-      ),
+      appBar: const SubAppBar(title: 'Chuyến thay thế'),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: c,
           builder: (context, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
             children: [
-              Semantics(header: true, child: Text(req.title, style: t.titleLarge)),
-              const SizedBox(height: 6),
-              Text(
-                'Từ ${req.from.name}\nĐến ${req.to.name}\nKhởi hành từ $time trở đi',
-                style: t.bodyLarge?.copyWith(color: AppColors.inkMuted),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.warnSoft,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.warnBorder, width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.alt_route, color: AppColors.warn, size: iconSize(context, 24)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              req.title,
+                              style: t.titleMedium?.copyWith(color: AppColors.warn, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Từ: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                                TextSpan(text: req.from.name),
+                              ],
+                            ),
+                            style: t.bodyMedium?.copyWith(color: AppColors.warn),
+                          ),
+                          const SizedBox(height: 4),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Đến: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                                TextSpan(text: req.to.name),
+                              ],
+                            ),
+                            style: t.bodyMedium?.copyWith(color: AppColors.warn),
+                          ),
+                          const SizedBox(height: 4),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Khởi hành từ: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                                TextSpan(text: '$time trở đi'),
+                              ],
+                            ),
+                            style: t.bodyMedium?.copyWith(color: AppColors.warn),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               if (c.loading)
                 const _Loading()
               else if (c.error != null)
                 MessageBox(message: c.error!, onRetry: c.load)
-              else
+              else ...[
+                Semantics(
+                  header: true,
+                  child: Text('${c.journeys.length} chuyến thay thế', style: t.headlineSmall),
+                ),
+                const SizedBox(height: 12),
                 for (final j in c.journeys) ...[
                   JourneyCard(
                     journey: j,
@@ -70,6 +126,7 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
                   ),
                   const SizedBox(height: 16),
                 ],
+              ],
               SourceFooter(sourceText: c.result?.sourceText, disclaimer: c.result?.disclaimer),
             ],
           ),

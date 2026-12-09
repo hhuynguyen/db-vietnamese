@@ -1,8 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:barcode_widget/barcode_widget.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/tickets/pdf_rasterizer.dart';
 import '../../domain/models/ticket.dart';
 import '../../state/tickets_controller.dart';
 import '../theme/app_colors.dart';
@@ -11,6 +16,7 @@ import '../widgets/app_header.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/ticket_card.dart';
 import 'add_ticket_screen.dart';
+import 'scan_ticket_screen.dart';
 import 'ticket_viewer_screen.dart';
 
 /// Tab "Vé Của Tôi": vé lưu ngay trên máy, không cần tài khoản.
@@ -25,14 +31,34 @@ class TicketsScreen extends StatefulWidget {
   State<TicketsScreen> createState() => _TicketsScreenState();
 }
 
+enum _AddTicketChoice { scan, uploadFile, gallery, camera }
+
 class _TicketsScreenState extends State<TicketsScreen> {
   TicketsController get _c => widget.controller;
 
-  Future<String?> _pickImage(ImageSource source) async {
-    if (widget.picker != null) return widget.picker!(context, source);
+  Future<void> _openAddScreen(AddTicketScreen screen) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => screen));
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu vé vào điện thoại.')));
+    }
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    if (widget.picker != null) {
+      final path = await widget.picker!(context, source);
+      if (path != null && mounted) await _openAddScreen(AddTicketScreen(imagePath: path, controller: _c));
+      return;
+    }
     try {
       final file = await ImagePicker().pickImage(source: source, imageQuality: 92, maxWidth: 2400);
-      return file?.path;
+      if (file == null || !mounted) return;
+      if (kIsWeb) {
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        await _openAddScreen(AddTicketScreen(imageBytes: bytes, imageExt: '.jpg', controller: _c));
+      } else {
+        await _openAddScreen(AddTicketScreen(imagePath: file.path, controller: _c));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -41,17 +67,65 @@ class _TicketsScreenState extends State<TicketsScreen> {
           ),
         );
       }
-      return null;
     }
   }
 
-  /// Hỏi nguồn ảnh bằng hai nút lớn (không dùng thao tác ẩn).
+  Future<void> _scanBarcode() async {
+    final scanned = await Navigator.of(context).push<ScannedTicketBarcode>(
+      MaterialPageRoute(builder: (_) => const ScanTicketScreen()),
+    );
+    if (scanned == null || !mounted) return;
+    await _openAddScreen(
+      AddTicketScreen(barcodeData: scanned.data, barcodeFormat: scanned.format, controller: _c),
+    );
+  }
+
+  Future<void> _uploadFile() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (files.isEmpty || !mounted) return;
+      final file = files.single;
+      final ext = (file.extension ?? '').toLowerCase();
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không đọc được tệp đã chọn.')));
+        return;
+      }
+      if (ext == 'pdf') {
+        final png = await renderPdfFirstPageToPng(bytes);
+        if (!mounted) return;
+        if (png == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Không đọc được tệp PDF này. Bác/Cô/Chú thử chọn ảnh hoặc chụp mã QR.')),
+          );
+          return;
+        }
+        await _openAddScreen(AddTicketScreen(imageBytes: png, imageExt: '.png', controller: _c));
+      } else {
+        final imageExt = ext.isEmpty ? '.jpg' : '.$ext';
+        await _openAddScreen(AddTicketScreen(imageBytes: bytes, imageExt: imageExt, controller: _c));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không mở được trình chọn tệp. Bác/Cô/Chú vui lòng thử lại.')),
+        );
+      }
+    }
+  }
+
+  /// Hỏi nguồn vé bằng các nút lớn rõ ràng (không dùng thao tác ẩn).
   Future<void> _addTicket() async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final choice = await showModalBottomSheet<_AddTicketChoice>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -60,15 +134,27 @@ class _TicketsScreenState extends State<TicketsScreen> {
               Text('Thêm vé từ đâu?', style: Theme.of(ctx).textTheme.titleLarge),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () => Navigator.pop(ctx, ImageSource.camera),
-                icon: const Icon(Icons.photo_camera_outlined, size: 28),
-                label: const Text('Chụp ảnh vé'),
+                onPressed: () => Navigator.pop(ctx, _AddTicketChoice.scan),
+                icon: const Icon(Icons.qr_code_scanner, size: 26),
+                label: const Text('Quét mã QR / Aztec'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-                icon: const Icon(Icons.photo_library_outlined, size: 28),
+                onPressed: () => Navigator.pop(ctx, _AddTicketChoice.uploadFile),
+                icon: const Icon(Icons.upload_file, size: 26),
+                label: const Text('Tải tệp vé (PDF / Ảnh)'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, _AddTicketChoice.gallery),
+                icon: const Icon(Icons.photo_library_outlined, size: 26),
                 label: const Text('Chọn ảnh có sẵn (ảnh chụp màn hình)'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, _AddTicketChoice.camera),
+                icon: const Icon(Icons.photo_camera_outlined, size: 26),
+                label: const Text('Chụp ảnh vé'),
               ),
               const SizedBox(height: 12),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
@@ -77,16 +163,16 @@ class _TicketsScreenState extends State<TicketsScreen> {
         ),
       ),
     );
-    if (source == null || !mounted) return;
-    final path = await _pickImage(source);
-    if (path == null || !mounted) return;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AddTicketScreen(imagePath: path, controller: _c),
-      ),
-    );
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu vé vào điện thoại.')));
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case _AddTicketChoice.scan:
+        await _scanBarcode();
+      case _AddTicketChoice.uploadFile:
+        await _uploadFile();
+      case _AddTicketChoice.gallery:
+        await _pickImage(ImageSource.gallery);
+      case _AddTicketChoice.camera:
+        await _pickImage(ImageSource.camera);
     }
   }
 
@@ -161,35 +247,36 @@ class AddTicketTile extends StatelessWidget {
       label: 'Thêm vé mới, từ ảnh chụp hoặc mã QR',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.surface,
-        shape: const _DashedBorder(color: AppColors.outline, radius: 16),
+        color: AppColors.surfaceLow,
+        shape: const _DashedBorder(color: AppColors.primary, radius: 8),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 96),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.add, color: AppColors.primary, size: iconSize(context, 32)),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+                    child: Icon(Icons.add, color: AppColors.onPrimary, size: iconSize(context, 28)),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
+                  const SizedBox(width: 16),
+                  Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Thêm Vé Mới', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        Text('Thêm Vé Mới', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
-                        Text('Ảnh chụp hoặc mã QR', style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+                        Text('Tải tệp PDF/ảnh hoặc quét mã QR', style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
                       ],
                     ),
                   ),
-                  Icon(Icons.image_outlined, color: AppColors.primary, size: iconSize(context, 30)),
                 ],
               ),
             ),
@@ -236,21 +323,83 @@ class _DashedBorder extends ShapeBorder {
   ShapeBorder scale(double t) => this;
 }
 
-/// Ảnh vé (dùng chung cho thẻ vé và màn hình mở sáng).
-class TicketImage extends StatelessWidget {
-  const TicketImage({super.key, required this.path, this.fit = BoxFit.contain});
-  final String path;
+/// Hiển thị vé dạng mã QR/Aztec sắc nét hoặc ảnh vé (từ tệp/bộ nhớ/data URL).
+class TicketVisual extends StatelessWidget {
+  const TicketVisual({
+    super.key,
+    this.imagePath,
+    this.imageBytes,
+    this.barcodeData,
+    this.barcodeFormat,
+    this.barcodeSize = 200,
+    this.fit = BoxFit.contain,
+  });
+
+  factory TicketVisual.fromTicket(Ticket ticket, {Key? key, double barcodeSize = 200}) => TicketVisual(
+    key: key,
+    imagePath: ticket.imagePath,
+    barcodeData: ticket.barcodeData,
+    barcodeFormat: ticket.barcodeFormat,
+    barcodeSize: barcodeSize,
+  );
+
+  final String? imagePath;
+  final Uint8List? imageBytes;
+  final String? barcodeData;
+  final String? barcodeFormat;
+  final double barcodeSize;
   final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
-    return Image.file(
-      File(path),
-      fit: fit,
-      errorBuilder: (context, _, _) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text('Không mở được ảnh vé.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
-      ),
+    if (barcodeData != null && barcodeData!.isNotEmpty) {
+      return Container(
+        color: Colors.white,
+        padding: const EdgeInsets.all(8),
+        child: Center(
+          child: BarcodeWidget(
+            barcode: barcodeFormat == 'aztec' ? Barcode.aztec() : Barcode.qrCode(),
+            data: barcodeData!,
+            backgroundColor: Colors.white,
+            color: Colors.black,
+            width: barcodeSize,
+            height: barcodeSize,
+            drawText: false,
+          ),
+        ),
+      );
+    }
+    return TicketImage(path: imagePath ?? '', bytes: imageBytes, fit: fit);
+  }
+}
+
+/// Ảnh vé (dùng chung cho thẻ vé và màn hình mở sáng).
+class TicketImage extends StatelessWidget {
+  const TicketImage({super.key, required this.path, this.bytes, this.fit = BoxFit.contain});
+  final String path;
+  final Uint8List? bytes;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget error(BuildContext ctx, Object _, StackTrace? _) => Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text('Không mở được ảnh vé.', textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodyLarge),
     );
+    if (bytes != null) {
+      return Image.memory(bytes!, fit: fit, errorBuilder: error);
+    }
+    if (path.startsWith('data:')) {
+      final comma = path.indexOf(',');
+      if (comma > 0) {
+        try {
+          return Image.memory(base64Decode(path.substring(comma + 1)), fit: fit, errorBuilder: error);
+        } catch (_) {}
+      }
+    }
+    if (kIsWeb || path.isEmpty) {
+      return error(context, 'missing', null);
+    }
+    return Image.file(File(path), fit: fit, errorBuilder: error);
   }
 }

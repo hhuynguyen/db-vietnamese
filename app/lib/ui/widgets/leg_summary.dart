@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/line_style.dart';
 import 'timeline.dart';
+import 'walking_map_button.dart';
 
 /// Tóm tắt trên thẻ chuyến: mỗi chặng tàu một khối "Lên tàu … Ray 7 / Xuống … Ray 5",
 /// cùng đoạn đi bộ ở đầu/cuối (ví dụ từ vị trí hiện tại tới ga). Đổi tàu thấy ngay, không cần mở Chi tiết.
@@ -45,7 +46,7 @@ class _TransitBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final style = lineStyleFor(leg);
-    final name = leg.line ?? leg.modeLabel;
+    final name = leg.displayLine;
     String trackSay(StopPoint p) => p.track == null || p.track!.isEmpty
         ? ''
         : p.trackChanged
@@ -83,7 +84,13 @@ class _TransitBlock extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _StopLine(label: 'Lên tàu', point: leg.from, cancelled: leg.cancelled),
+                  _StopLine(
+                    label: 'Lên tàu',
+                    point: leg.from,
+                    cancelled: leg.cancelled,
+                    showFallback: true,
+                    fallbackText: leg.trackFallbackLabel,
+                  ),
                   const SizedBox(height: 4),
                   _StopLine(label: 'Xuống', point: leg.to, cancelled: leg.cancelled),
                 ],
@@ -98,47 +105,73 @@ class _TransitBlock extends StatelessWidget {
 
 /// "Lên tàu  14:12  Frankfurt (Main) Hbf  [Ray 7]" – tên ga dài tự xuống dòng, ô Ray nằm bên phải.
 class _StopLine extends StatelessWidget {
-  const _StopLine({required this.label, required this.point, required this.cancelled});
+  const _StopLine({
+    required this.label,
+    required this.point,
+    required this.cancelled,
+    this.showFallback = false,
+    this.fallbackText,
+  });
   final String label;
   final StopPoint point;
   final bool cancelled;
+  final bool showFallback;
+  final String? fallbackText;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final late = point.time.isDelayed;
+    final hasBadge = (point.track?.isNotEmpty ?? false) || showFallback;
+    final stackBadge =
+        hasBadge &&
+        (point.trackChanged ||
+            MediaQuery.textScalerOf(context).scale(1) > 1.0 ||
+            MediaQuery.sizeOf(context).width < 460);
+    final stopText = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label  ',
+            style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkMuted),
+          ),
+          TextSpan(
+            text: point.time.actualText,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: cancelled || late ? AppColors.danger : AppColors.ink,
+              decoration: cancelled ? TextDecoration.lineThrough : null,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const TextSpan(text: '  '),
+          TextSpan(
+            text: point.name,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+      style: t.bodyLarge?.copyWith(color: AppColors.ink),
+    );
+    if (stackBadge) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          stopText,
+          const SizedBox(height: 6),
+          TrackBadge(point: point, showFallback: showFallback, fallbackText: fallbackText),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$label  ',
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkMuted),
-                ),
-                TextSpan(
-                  text: point.time.actualText,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: cancelled || late ? AppColors.danger : AppColors.ink,
-                    decoration: cancelled ? TextDecoration.lineThrough : null,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const TextSpan(text: '  '),
-                TextSpan(
-                  text: point.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            style: t.bodyLarge?.copyWith(color: AppColors.ink),
-          ),
-        ),
-        // Ô "Ray 7" luôn ở bên phải, thẳng hàng như màn Chi tiết.
-        if (point.track?.isNotEmpty ?? false) ...[const SizedBox(width: 8), TrackBadge(point: point)],
+        Expanded(child: stopText),
+        // Ô "Ray 7" (hoặc "Xem bảng ga" / "Bến xe SEV") luôn ở bên phải, thẳng hàng như màn Chi tiết.
+        if (hasBadge) ...[
+          const SizedBox(width: 8),
+          TrackBadge(point: point, showFallback: showFallback, fallbackText: fallbackText),
+        ],
       ],
     );
   }
@@ -150,16 +183,35 @@ class _WalkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final dist = (leg.distanceM ?? 0) > 0 ? ' (${leg.distanceM} m)' : '';
-    final text = 'Đi bộ ${durationText(leg.durationMin)}$dist đến ${leg.to.name}';
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final dest = leg.to.name.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.directions_walk, size: iconSize(context, 24), color: AppColors.inkMuted),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.directions_walk, size: iconSize(context, 24), color: AppColors.ink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Đi bộ ${durationText(leg.durationMin)}$dist đến '),
+                    TextSpan(
+                      text: dest,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                style: t.bodyLarge?.copyWith(color: AppColors.ink),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
+        WalkingMapButton(destination: leg.to),
       ],
     );
   }

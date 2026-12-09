@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/api/proxy_api_client.dart';
@@ -6,6 +8,7 @@ import '../data/repositories/journey_repository.dart';
 import '../domain/models/journey.dart';
 import '../domain/models/station.dart';
 import '../domain/models/transit_group.dart';
+import '../services/db_gleis_service.dart';
 
 /// Tra lại mã ga cho các ga mặc định chỉ có tên + tọa độ.
 Future<Station> resolveStation(JourneyRepository repo, Station s) async {
@@ -20,11 +23,27 @@ Future<Station> resolveStation(JourneyRepository repo, Station s) async {
 
 const _unexpected = 'Đã có lỗi khi đọc dữ liệu chuyến tàu. Bác/Cô/Chú vui lòng thử lại sau giây lát.';
 
+bool _matchesFilters(Journey j, {required Set<TransitGroup> modes, required bool excludeFlixBus}) {
+  if (excludeFlixBus && j.usesFlixBus) return false;
+  if (modes.isNotEmpty && !modes.contains(TransitGroup.fast) && j.usesFastTrain) return false;
+  return true;
+}
+
 /// Trạng thái màn hình tra cứu chính.
 class JourneySearchController extends ChangeNotifier {
-  JourneySearchController(this._repo, {this._location});
+  JourneySearchController(this._repo, {this._location, this.gleisService});
   final JourneyRepository _repo;
   final LocationService? _location;
+  final DbGleisService? gleisService;
+
+  int _generation = 0;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   /// Có thể dùng vị trí hiện tại làm ga đi không (tắt trong một số bài kiểm thử).
   bool get canUseLocation => _location != null;
@@ -43,6 +62,9 @@ class JourneySearchController extends ChangeNotifier {
 
   /// Loại phương tiện được chọn (mặc định: tất cả).
   Set<TransitGroup> modes = TransitGroup.values.toSet();
+
+  /// Loại bỏ FlixBus / xe khách đường dài (COACH) khỏi kết quả.
+  bool excludeFlixBus = false;
 
   bool loading = false;
   bool loadingMore = false;
@@ -115,6 +137,11 @@ class JourneySearchController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleExcludeFlixBus() {
+    excludeFlixBus = !excludeFlixBus;
+    notifyListeners();
+  }
+
   void swap() {
     final f = from;
     from = to;
@@ -134,6 +161,7 @@ class JourneySearchController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final gen = ++_generation;
     loading = true;
     error = null;
     notifyListeners();
@@ -142,12 +170,20 @@ class JourneySearchController extends ChangeNotifier {
       final rt = await resolveStation(_repo, t);
       from = rf;
       to = rt;
-      final res = await _repo.findJourneys(from: rf, to: rt, time: departureTime, modes: modes);
+      final res = await _repo.findJourneys(
+        from: rf,
+        to: rt,
+        time: departureTime,
+        modes: modes,
+        excludeFlixBus: excludeFlixBus,
+      );
       lastResult = res;
-      journeys = res.journeys;
+      journeys = res.journeys.where((j) => _matchesFilters(j, modes: modes, excludeFlixBus: excludeFlixBus)).toList();
       showingStale = false;
       if (journeys.isEmpty) {
         error = 'Không tìm thấy chuyến phù hợp. Bác/Cô/Chú thử giờ khác, ga khác hoặc thêm loại tàu.';
+      } else {
+        unawaited(_enrichJourneys(gen));
       }
     } on AppException catch (e) {
       error = e.message;
@@ -168,12 +204,21 @@ class JourneySearchController extends ChangeNotifier {
   Future<void> _page({required bool later}) async {
     final cursor = later ? lastResult?.laterCursor : lastResult?.earlierCursor;
     if (cursor == null || from == null || to == null || loadingMore || loadingEarlier) return;
+    final gen = ++_generation;
     later ? loadingMore = true : loadingEarlier = true;
     notifyListeners();
     try {
-      final res = await _repo.findJourneys(from: from!, to: to!, cursor: cursor, modes: modes);
+      final res = await _repo.findJourneys(
+        from: from!,
+        to: to!,
+        cursor: cursor,
+        modes: modes,
+        excludeFlixBus: excludeFlixBus,
+      );
       final known = journeys.map((j) => j.id).toSet();
-      final fresh = res.journeys.where((j) => !known.contains(j.id)).toList();
+      final fresh = res.journeys
+          .where((j) => !known.contains(j.id) && _matchesFilters(j, modes: modes, excludeFlixBus: excludeFlixBus))
+          .toList();
       journeys = later ? [...journeys, ...fresh] : [...fresh, ...journeys];
       lastResult = JourneyResult(
         journeys: journeys,
@@ -183,6 +228,7 @@ class JourneySearchController extends ChangeNotifier {
         laterCursor: later ? res.laterCursor : lastResult?.laterCursor,
         earlierCursor: later ? lastResult?.earlierCursor : res.earlierCursor,
       );
+      if (fresh.isNotEmpty) unawaited(_enrichJourneys(gen));
     } on AppException catch (e) {
       error = e.message;
     } catch (_) {
@@ -192,6 +238,26 @@ class JourneySearchController extends ChangeNotifier {
       loadingEarlier = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _enrichJourneys(int gen) async {
+    final svc = gleisService;
+    if (svc == null || journeys.isEmpty) return;
+    final snapshot = journeys;
+    final enriched = await Future.wait([
+      for (final j in snapshot) svc.enrichJourney(j, onlyMissing: true),
+    ]);
+    if (_disposed || gen != _generation) return;
+    var anyUpdated = false;
+    for (var i = 0; i < snapshot.length; i++) {
+      if (!identical(enriched[i], snapshot[i])) {
+        anyUpdated = true;
+        break;
+      }
+    }
+    if (!anyUpdated) return;
+    journeys = enriched;
+    notifyListeners();
   }
 }
 
@@ -204,6 +270,7 @@ class AlternativeRequest {
     required this.time,
     this.excludeId,
     this.modes = const {},
+    this.excludeFlixBus = false,
   });
   final String title;
   final Station from;
@@ -211,19 +278,34 @@ class AlternativeRequest {
   final DateTime time;
   final String? excludeId;
   final Set<TransitGroup> modes;
+  final bool excludeFlixBus;
 }
 
 /// Trạng thái màn hình "Lộ trình thay thế".
 class AlternativesController extends ChangeNotifier {
-  AlternativesController(this._repo, this.request);
+  AlternativesController(this._repo, this.request, {this.gleisService});
   final JourneyRepository _repo;
   final AlternativeRequest request;
+  final DbGleisService? gleisService;
 
+  bool _disposed = false;
   bool loading = false;
   String? error;
   JourneyResult? result;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   List<Journey> get journeys => (result?.journeys ?? const [])
-      .where((j) => j.id != request.excludeId && j.status != JourneyStatus.cancelled)
+      .where(
+        (j) =>
+            j.id != request.excludeId &&
+            j.status != JourneyStatus.cancelled &&
+            _matchesFilters(j, modes: request.modes, excludeFlixBus: request.excludeFlixBus),
+      )
       .toList();
 
   Future<void> load() async {
@@ -232,8 +314,18 @@ class AlternativesController extends ChangeNotifier {
     notifyListeners();
     try {
       final from = await resolveStation(_repo, request.from);
-      result = await _repo.findJourneys(from: from, to: request.to, time: request.time, modes: request.modes);
-      if (journeys.isEmpty) error = 'Chưa tìm thấy lộ trình thay thế. Vui lòng hỏi nhân viên tại ga (DB Information).';
+      result = await _repo.findJourneys(
+        from: from,
+        to: request.to,
+        time: request.time,
+        modes: request.modes,
+        excludeFlixBus: request.excludeFlixBus,
+      );
+      if (journeys.isEmpty) {
+        error = 'Chưa tìm thấy lộ trình thay thế. Vui lòng hỏi nhân viên tại ga (DB Information).';
+      } else {
+        unawaited(_enrichAlternatives());
+      }
     } on AppException catch (e) {
       error = e.message;
     } catch (_) {
@@ -242,5 +334,33 @@ class AlternativesController extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _enrichAlternatives() async {
+    final svc = gleisService;
+    final res = result;
+    if (svc == null || res == null || res.journeys.isEmpty) return;
+    final snapshot = res.journeys;
+    final enriched = await Future.wait([
+      for (final j in snapshot) svc.enrichJourney(j, onlyMissing: true),
+    ]);
+    if (_disposed || !identical(result, res)) return;
+    var anyUpdated = false;
+    for (var i = 0; i < snapshot.length; i++) {
+      if (!identical(enriched[i], snapshot[i])) {
+        anyUpdated = true;
+        break;
+      }
+    }
+    if (!anyUpdated) return;
+    result = JourneyResult(
+      journeys: enriched,
+      sourceText: res.sourceText,
+      disclaimer: res.disclaimer,
+      fetchedAt: res.fetchedAt,
+      laterCursor: res.laterCursor,
+      earlierCursor: res.earlierCursor,
+    );
+    notifyListeners();
   }
 }

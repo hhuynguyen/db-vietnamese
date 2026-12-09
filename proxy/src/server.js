@@ -101,6 +101,7 @@ async function handleJourneys(url, res, deps) {
     arriveBy: p.get('arriveBy') === '1',
     cursor: p.get('cursor') || undefined,
     modes,
+    excludeFlixBus: p.get('noFlixBus') === '1',
   };
 
   let raw;

@@ -32,11 +32,11 @@ class StatusChip extends StatelessWidget {
       ChipTone.neutral => Icons.schedule,
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: solid ? fg : bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: fg, width: 1.5),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: fg, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -47,6 +47,40 @@ class StatusChip extends StatelessWidget {
             child: Text(
               text,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(color: textColor, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nhãn ngày ("09.12.2026") hiện cạnh giờ đi/đến khi chuyến tàu rơi vào ngày khác hôm nay.
+class JourneyDateBadge extends StatelessWidget {
+  const JourneyDateBadge({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.primary, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.calendar_today, size: iconSize(context, 16), color: AppColors.primary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

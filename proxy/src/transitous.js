@@ -118,14 +118,15 @@ export function geocode(text, opts) {
 /** Nhóm loại phương tiện dễ hiểu -> mã transitModes của Transitous (MOTIS). */
 export const MODE_GROUPS = {
   fast: ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL'],
-  regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN', 'RAIL'],
+  regional: ['REGIONAL_FAST_RAIL', 'REGIONAL_RAIL', 'SUBURBAN'],
   local: ['SUBWAY', 'METRO', 'TRAM', 'BUS', 'COACH', 'FERRY'],
 };
 
-export function transitModesFor(groups) {
-  const list = (groups ?? []).flatMap((g) => MODE_GROUPS[g] ?? []);
-  // Không chọn gì hoặc chọn đủ cả 3 nhóm = mọi phương tiện.
-  if (list.length === 0 || groups.length >= Object.keys(MODE_GROUPS).length) return undefined;
+export function transitModesFor(groups, { excludeFlixBus = false } = {}) {
+  const allOrEmpty = !groups || groups.length === 0 || groups.length >= Object.keys(MODE_GROUPS).length;
+  if (!excludeFlixBus && allOrEmpty) return undefined;
+  const effective = allOrEmpty ? Object.keys(MODE_GROUPS) : groups;
+  const list = effective.flatMap((g) => MODE_GROUPS[g] ?? []).filter((m) => !excludeFlixBus || m !== 'COACH');
   return [...new Set(list)].join(',');
 }
 
@@ -134,7 +135,7 @@ export function transitModesFor(groups) {
  * cursor: nextPageCursor/previousPageCursor từ lần gọi trước (chuyến sau/chuyến trước).
  * modes: mảng nhóm 'fast' | 'regional' | 'local'.
  */
-export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, numItineraries = 5 }, opts) {
+export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, excludeFlixBus = false, numItineraries = 5 }, opts) {
   return getJson(
     '/v5/plan',
     {
@@ -144,7 +145,7 @@ export function plan({ fromPlace, toPlace, time, arriveBy, cursor, modes, numIti
       arriveBy: arriveBy ? 'true' : undefined,
       pageCursor: cursor,
       numItineraries,
-      transitModes: transitModesFor(modes),
+      transitModes: transitModesFor(modes, { excludeFlixBus }),
       joinInterlinedLegs: 'true',
     },
     { ttlMs: CACHE_TTL_MS, ...opts },

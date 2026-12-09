@@ -16,7 +16,8 @@ bool _found(Finder f) {
 
 Future<void> tapVisible(WidgetTester tester, Finder f) async {
   // Danh sách dựng lười: phần tử ở xa chưa tồn tại, cần cuộn xuống tới nó trước.
-  final list = find.byKey(const Key('search-list'));
+  final picker = find.byKey(const Key('station-picker-list'));
+  final list = picker.evaluate().isNotEmpty ? picker : find.byKey(const Key('search-list'));
   if (!_found(f) && list.evaluate().isNotEmpty) {
     for (var i = 0; i < 60 && !_found(f); i++) {
       await tester.drag(list, const Offset(0, -150));
@@ -53,9 +54,11 @@ void main() {
           expect(find.text('A++'), findsOneWidget);
           expect(find.text('Bác muốn đi tàu từ đâu?'), findsOneWidget);
 
-          // Chọn nhanh ga đi, chọn ga đến qua màn hình tìm ga, rồi tìm chuyến.
+          // Mở màn chọn ga đi, chọn München Hbf; chọn ga đến qua màn hình tìm ga, rồi tìm chuyến.
+          await tapVisible(tester, find.text('Bấm để chọn ga').first);
+          await tester.pumpAndSettle();
           await tapVisible(tester, find.text('München Hbf').first);
-          await tester.pump();
+          await tester.pumpAndSettle();
           await tapVisible(tester, find.text('Bấm để chọn ga'));
           await tester.pumpAndSettle();
           await tester.enterText(find.byType(TextField), 'Frankfurt Flughafen');
@@ -137,9 +140,11 @@ void main() {
     final settings = await makeSettings();
     await tester.pumpWidget(TauDucApp(repo: FakeRepo(), settings: settings, tickets: makeTickets()));
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Bấm để chọn ga').first);
+    await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Berlin Hbf').first);
-    await tester.pump();
-    await tapVisible(tester, find.text('Đổi chiều'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byTooltip('Đổi chiều'));
     await tester.pump();
     expect(find.bySemanticsLabel(RegExp('^Ga đến: Berlin Hbf')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Ga đi: chưa chọn')), findsOneWidget);

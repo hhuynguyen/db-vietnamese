@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tau_duc/data/local/preferences_store.dart';
@@ -19,6 +20,7 @@ Map<String, dynamic> loadFixture() =>
 class FakeRepo implements JourneyRepository {
   int journeyCalls = 0;
   Set<TransitGroup> lastModes = const {};
+  bool lastExcludeFlixBus = false;
   Station? lastFrom;
   int stationSearches = 0;
 
@@ -38,9 +40,11 @@ class FakeRepo implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
   }) async {
     journeyCalls++;
     lastModes = modes;
+    lastExcludeFlixBus = excludeFlixBus;
     lastFrom = from;
     return JourneyResult.fromJson(loadFixture());
   }
@@ -64,6 +68,9 @@ class FakeTicketStore implements TicketStore {
 
   @override
   Future<String> importImage(String sourcePath, String id) async => sourcePath;
+
+  @override
+  Future<String> importBytes(Uint8List bytes, String ext, String id) async => 'bytes_$id$ext';
 
   @override
   Future<void> save(List<Ticket> tickets) async => saved = [...tickets];

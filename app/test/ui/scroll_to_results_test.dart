@@ -12,9 +12,11 @@ void main() {
     final settings = await makeSettings();
     await tester.pumpWidget(TauDucApp(repo: FakeRepo(), settings: settings, tickets: makeTickets()));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('München Hbf').first);
+    await tester.ensureVisible(find.text('Bấm để chọn ga').first);
+    await tester.tap(find.text('Bấm để chọn ga').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('München Hbf').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Bấm để chọn ga'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bấm để chọn ga'));

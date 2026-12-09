@@ -29,7 +29,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final _resultsKey = GlobalKey();
 
   /// Tạo mới mỗi lần để lộ trình thay thế dùng đúng loại tàu đang chọn.
-  AppNavigator get _nav => AppNavigator(repo: widget.repo, settings: widget.settings, modes: _search.modes);
+  AppNavigator get _nav => AppNavigator(
+    repo: widget.repo,
+    settings: widget.settings,
+    modes: _search.modes,
+    excludeFlixBus: _search.excludeFlixBus,
+    gleisService: _search.gleisService,
+  );
 
   JourneySearchController get _search => widget.search;
 

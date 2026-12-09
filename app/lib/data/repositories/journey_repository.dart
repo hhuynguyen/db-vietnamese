@@ -13,6 +13,7 @@ abstract class JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
   });
 }
 
@@ -34,6 +35,7 @@ class ProxyJourneyRepository implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
   }) async {
     final body = await _api.getJson('/api/journeys', {
       'from': from.id,
@@ -57,6 +59,7 @@ class ProxyJourneyRepository implements JourneyRepository {
             ).toIso8601String(),
       'cursor': cursor,
       'modes': TransitGroup.toQuery(modes),
+      'noFlixBus': excludeFlixBus ? '1' : null,
     });
     return JourneyResult.fromJson(body);
   }

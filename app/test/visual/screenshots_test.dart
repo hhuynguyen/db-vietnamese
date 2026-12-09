@@ -86,6 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_1_home.png'));
 
+      await _tap(tester, find.text('Bấm để chọn ga').first);
       await _tap(tester, find.text('München Hbf').first);
       await _tap(tester, find.text('Bấm để chọn ga'));
       await tester.enterText(find.byType(TextField), 'Frankfurt');

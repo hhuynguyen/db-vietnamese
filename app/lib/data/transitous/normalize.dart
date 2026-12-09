@@ -31,12 +31,21 @@ Json timePoint(String? planned, String? actual, bool realtime) {
   };
 }
 
+String? _trackFromDescription(String? desc) {
+  if (desc == null) return null;
+  final m = RegExp(r'^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?)$', caseSensitive: false).firstMatch(
+    desc.trim(),
+  );
+  return m?.group(1);
+}
+
 Json _trackInfo(Json place) {
   final track = _str(place['track']);
   final planned = _str(place['scheduledTrack']);
+  final fallback = (track == null && planned == null) ? _trackFromDescription(_str(place['description'])) : null;
   return {
-    'track': track ?? planned,
-    'plannedTrack': planned ?? track,
+    'track': track ?? planned ?? fallback,
+    'plannedTrack': planned ?? track ?? fallback,
     'trackChanged': track != null && planned != null && track != planned,
   };
 }

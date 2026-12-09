@@ -35,7 +35,7 @@ class _LegTimelineState extends State<LegTimeline> {
           bottomColor: color,
           bottomGap: 10,
           time: TimelineTime(point: leg.from.time, cancelled: leg.cancelled),
-          content: _StationLine(point: leg.from),
+          content: _StationLine(point: leg.from, showFallback: true, fallbackText: leg.trackFallbackLabel),
         ),
         // Thân chặng: thời gian đi, tuyến, hướng, thông báo, nút trạm giữa
         TimelineRow(
@@ -51,7 +51,7 @@ class _LegTimelineState extends State<LegTimeline> {
               LineBadge(leg: leg),
               const SizedBox(height: 6),
               if (leg.headsign != null) Text('Hướng ${leg.headsign}', style: t.bodyLarge),
-              Text(leg.modeLabel, style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+              Text(leg.displayModeLabel, style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
               if (leg.cancelled) ...[
                 const SizedBox(height: 8),
                 const StatusChip(
@@ -63,12 +63,30 @@ class _LegTimelineState extends State<LegTimeline> {
               ],
               for (final a in leg.alerts) ...[const SizedBox(height: 10), _AlertText(text: a)],
               if (leg.stops.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                TextButton.icon(
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Touch.min),
+                    backgroundColor: AppColors.surfaceLow,
+                    foregroundColor: AppColors.ink,
+                    side: const BorderSide(color: AppColors.outline, width: 1),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
                   onPressed: () => setState(() => _showStops = !_showStops),
-                  icon: Icon(_showStops ? Icons.expand_less : Icons.expand_more, size: 28),
-                  label: Text(_showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa'),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa',
+                          style: t.labelMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(_showStops ? Icons.expand_less : Icons.expand_more, size: 22, color: AppColors.ink),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -101,8 +119,10 @@ class _LegTimelineState extends State<LegTimeline> {
 
 /// Tên ga (đậm) với ô đường ray ở bên phải; tên dài thì ô đường ray xuống dòng, không cắt chữ.
 class _StationLine extends StatelessWidget {
-  const _StationLine({required this.point});
+  const _StationLine({required this.point, this.showFallback = false, this.fallbackText});
   final StopPoint point;
+  final bool showFallback;
+  final String? fallbackText;
 
   @override
   Widget build(BuildContext context) {
@@ -117,13 +137,9 @@ class _StationLine extends StatelessWidget {
           runSpacing: 6,
           children: [
             Text(point.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            TrackBadge(point: point),
+            TrackBadge(point: point, showFallback: showFallback, fallbackText: fallbackText),
           ],
         ),
-        if (point.trackChanged) ...[
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: trackChangeChip(point)),
-        ],
         if (point.time.isDelayed) ...[
           const SizedBox(height: 4),
           Text(

@@ -62,6 +62,40 @@ class StopPoint {
   final bool trackChanged;
   final bool cancelled;
 
+  static final _eva80Pattern = RegExp(r'(?:^|[^0-9])(80\d{5})(?:[^0-9]|$)');
+  static final _eva7Pattern = RegExp(r'(?:^|[^0-9])(\d{7})(?:[^0-9]|$)');
+
+  /// Mã EVA 7 chữ số của ga (ưu tiên đầu 80xxxxx), fallback về parentId / stopId.
+  String? get evaNumber {
+    for (final raw in [parentId, stopId]) {
+      if (raw == null || raw.trim().isEmpty) continue;
+      final m80 = _eva80Pattern.firstMatch(raw);
+      if (m80 != null) return m80.group(1);
+    }
+    for (final raw in [parentId, stopId]) {
+      if (raw == null || raw.trim().isEmpty) continue;
+      final m7 = _eva7Pattern.firstMatch(raw);
+      if (m7 != null) return m7.group(1);
+    }
+    for (final raw in [parentId, stopId]) {
+      if (raw != null && raw.trim().isNotEmpty) return raw.trim();
+    }
+    return null;
+  }
+
+  StopPoint copyWithTrack({String? track, String? plannedTrack, bool? trackChanged}) => StopPoint(
+    name: name,
+    time: time,
+    stopId: stopId,
+    parentId: parentId,
+    lat: lat,
+    lon: lon,
+    track: track ?? this.track,
+    plannedTrack: plannedTrack ?? this.plannedTrack,
+    trackChanged: trackChanged ?? this.trackChanged,
+    cancelled: cancelled,
+  );
+
   factory StopPoint.fromJson(Map<String, dynamic> j, {String timeKey = 'time'}) {
     final timeJson = (j[timeKey] ?? j['departure'] ?? j['arrival']) as Map<String, dynamic>?;
     return StopPoint(
@@ -121,6 +155,69 @@ class Leg {
   final int? distanceM;
 
   bool get isWalk => kind == LegKind.walk;
+  String? get fromStationEva => from.evaNumber;
+  String get lineName => (line ?? '').trim();
+
+  Leg copyWith({StopPoint? from}) => Leg(
+    kind: kind,
+    mode: mode,
+    modeLabel: modeLabel,
+    durationMin: durationMin,
+    from: from ?? this.from,
+    to: to,
+    line: line,
+    color: color,
+    textColor: textColor,
+    headsign: headsign,
+    agency: agency,
+    realtime: realtime,
+    cancelled: cancelled,
+    stops: stops,
+    alerts: alerts,
+    distanceM: distanceM,
+  );
+
+  static final _fastLinePattern = RegExp(r'^(ICE|IC|EC|ECE|TGV|RJ|RJX|NJ|FLX|EST)\b', caseSensitive: false);
+  static final _sevPrefixPattern = RegExp(r'^SEV\b', caseSensitive: false);
+  static final _railLinePattern = RegExp(r'^(RE|RB|S|ICE|IC|EC|ECE|IRE|MEX|FEX|U)\s*\d+', caseSensitive: false);
+
+  bool get isFastTrain {
+    if (isWalk) return false;
+    if (mode == 'HIGHSPEED_RAIL' || mode == 'LONG_DISTANCE' || mode == 'NIGHT_RAIL') return true;
+    final l = (line ?? '').trim();
+    return l.isNotEmpty && _fastLinePattern.hasMatch(l);
+  }
+
+  /// Xe buýt thay thế tàu (Schienenersatzverkehr): chạy bằng mode BUS/COACH nhưng mang số hiệu tuyến tàu (vd RE1).
+  bool get isSev {
+    if (isWalk) return false;
+    if (mode != 'BUS' && mode != 'COACH') return false;
+    final l = (line ?? '').trim();
+    if (l.isEmpty) return false;
+    return _sevPrefixPattern.hasMatch(l) || _railLinePattern.hasMatch(l);
+  }
+
+  String get displayLine {
+    final l = (line ?? '').trim();
+    if (isSev) return _sevPrefixPattern.hasMatch(l) ? l : 'SEV $l';
+    return l.isNotEmpty ? l : modeLabel;
+  }
+
+  String get displayModeLabel => isSev ? 'Xe buýt thay thế tàu (SEV)' : modeLabel;
+
+  String? get trackFallbackLabel {
+    if (isSev) return 'Bến xe SEV';
+    if (mode == 'BUS' || mode == 'COACH') return 'Bến xe buýt';
+    return null;
+  }
+
+  bool get isFlixBus {
+    if (isWalk) return false;
+    if (mode == 'COACH') return true;
+    final a = (agency ?? '').toLowerCase();
+    final l = (line ?? '').toLowerCase();
+    return a.contains('flixbus') || l.contains('flixbus') || (mode == 'BUS' && a.contains('flix'));
+  }
 
   factory Leg.fromJson(Map<String, dynamic> j) => Leg(
     kind: j['kind'] == 'walk' ? LegKind.walk : LegKind.transit,
@@ -226,6 +323,23 @@ class Journey {
 
   Iterable<Leg> get transitLegs => legs.where((l) => !l.isWalk);
   Leg? get firstTransit => transitLegs.isEmpty ? null : transitLegs.first;
+  bool get usesFastTrain => transitLegs.any((l) => l.isFastTrain);
+  bool get usesFlixBus => transitLegs.any((l) => l.isFlixBus);
+
+  Journey copyWith({List<Leg>? legs, bool? trackChanged}) => Journey(
+    id: id,
+    departure: departure,
+    arrival: arrival,
+    durationMin: durationMin,
+    transfersCount: transfersCount,
+    status: status,
+    hasRealtime: hasRealtime,
+    trackChanged: trackChanged ?? this.trackChanged,
+    tightTransfer: tightTransfer,
+    transfers: transfers,
+    legs: legs ?? this.legs,
+    lines: lines,
+  );
 
   /// Lần đổi tàu đầu tiên cần chú ý (gấp < 5 phút hoặc đã lỡ).
   Transfer? get criticalTransfer {

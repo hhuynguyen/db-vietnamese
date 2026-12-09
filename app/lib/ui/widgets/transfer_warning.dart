@@ -24,8 +24,8 @@ class AlertPanel extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: severe ? AppColors.dangerSoft : AppColors.warnSoft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: severe ? AppColors.danger : AppColors.warnBorder, width: 2.5),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: severe ? AppColors.danger : AppColors.warnBorder, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,21 +33,26 @@ class AlertPanel extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.warning_rounded, color: fg, size: iconSize(context, 32)),
+                Icon(Icons.warning_rounded, color: fg, size: iconSize(context, 24)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     message,
-                    style: t.bodyLarge?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                    style: t.bodyMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: fg, foregroundColor: Colors.white),
+              style: FilledButton.styleFrom(
+                backgroundColor: fg,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(Touch.min, Touch.min),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              ),
               onPressed: onFindAlternative,
-              icon: Icon(Icons.alt_route, size: iconSize(context, 26)),
+              icon: Icon(Icons.alt_route, size: iconSize(context, 20)),
               label: const Text('Tìm lộ trình thay thế'),
             ),
           ],

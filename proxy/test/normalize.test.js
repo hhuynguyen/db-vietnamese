@@ -160,3 +160,26 @@ test('điểm theo tọa độ: "START"/"END" đổi thành tên dễ hiểu', (
   // Ga thật tên "START" (có stopId) giữ nguyên.
   assert.equal(normalizePlan({ from: stop('START'), itineraries: [] }).from, 'START');
 });
+
+test('lấy đường ray từ description khi track và scheduledTrack trống', () => {
+  const mk = (extra) =>
+    normalizeItinerary({
+      startTime: '2026-12-08T13:00:00Z',
+      endTime: '2026-12-08T13:30:00Z',
+      duration: 1800,
+      legs: [
+        {
+          mode: 'REGIONAL_RAIL',
+          routeShortName: 'RE 3',
+          duration: 1800,
+          from: stop('Bochum Hbf', extra),
+          to: stop('Düsseldorf Hbf'),
+        },
+      ],
+    }).legs[0].from.track;
+
+  assert.equal(mk({ description: 'Gleis 4' }), '4');
+  assert.equal(mk({ description: 'Bstg. 12a' }), '12a');
+  assert.equal(mk({ description: 'Gleis 9-10' }), null);
+  assert.equal(mk({ track: '7', description: 'Gleis 4' }), '7');
+});

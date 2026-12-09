@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/location/location_service.dart';
-import '../../domain/models/station.dart';
 import '../../state/journey_search_controller.dart';
 import '../../state/settings_controller.dart';
 import '../theme/app_colors.dart';
@@ -10,8 +9,8 @@ import 'info_boxes.dart';
 import 'search_options.dart';
 import 'station_field.dart';
 
-/// Khung tìm kiếm theo mockup: thẻ Ga đi (+ chọn nhanh) → Đổi chiều → Ga đến,
-/// rồi "Thời gian đi", "Loại tàu / Verkehrsmittel" và nút lớn TÌM CHUYẾN TÀU.
+/// Khung tìm kiếm hợp nhất: Ga đi + Ga đến (kèm nút Đổi chiều), vị trí hiện tại,
+/// giờ khởi hành, các nút tích loại tàu và nút lớn TÌM CHUYẾN TÀU trong một thẻ gọn.
 class SearchPanel extends StatelessWidget {
   const SearchPanel({
     super.key,
@@ -34,103 +33,122 @@ class SearchPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                StationField(label: 'Ga đi', labelDe: 'Abfahrt', station: search.from, onTap: onPickFrom),
-                if (search.canUseLocation) ...[const SizedBox(height: 10), _MyLocationButton(search: search)],
-                const SizedBox(height: 10),
-                Text('Chọn nhanh ga quen thuộc:', style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final s in settings.quickStations.take(4))
-                      _QuickStation(
-                        station: s,
-                        selected: search.from?.sameAs(s) ?? false,
-                        onTap: () => search.setFrom(s),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Center(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppColors.outline, width: 1.5),
-                      foregroundColor: AppColors.ink,
+                Expanded(
+                  child: Material(
+                    color: AppColors.surfaceLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      side: const BorderSide(color: AppColors.outline, width: 1),
                     ),
-                    onPressed: search.swap,
-                    icon: Icon(Icons.swap_horiz, size: iconSize(context, 26)),
-                    label: const Text('Đổi chiều'),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        StationRow(
+                          label: 'Ga đi',
+                          labelDe: 'Abfahrt',
+                          station: search.from,
+                          icon: Icons.trip_origin,
+                          iconColor: AppColors.primary,
+                          onTap: onPickFrom,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                        ),
+                        const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                        StationRow(
+                          label: 'Ga đến',
+                          labelDe: 'Ankunft',
+                          station: search.to,
+                          icon: Icons.location_on,
+                          iconColor: AppColors.danger,
+                          onTap: onPickTo,
+                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                StationField(label: 'Ga đến', labelDe: 'Ankunft', station: search.to, onTap: onPickTo),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Semantics(header: true, child: Text('Thời gian đi', style: t.titleLarge)),
-        const SizedBox(height: 10),
-        DepartureTimeTiles(
-          time: search.departureTime,
-          onNow: () => search.setDepartureTime(null),
-          onLater: onPickLater,
-        ),
-        const SizedBox(height: 24),
-        Semantics(
-          header: true,
-          child: Text.rich(
-            const TextSpan(
-              children: [
-                TextSpan(text: 'Loại tàu'),
-                TextSpan(
-                  text: ' / Verkehrsmittel',
-                  style: TextStyle(fontWeight: FontWeight.w500),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: 'Đổi chiều',
+                  child: Semantics(
+                    button: true,
+                    label: 'Đổi chiều',
+                    excludeSemantics: true,
+                    child: Material(
+                      color: AppColors.surfaceLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        side: const BorderSide(color: AppColors.outline, width: 1),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: search.swap,
+                        child: const SizedBox(
+                          width: 48,
+                          height: 64,
+                          child: Icon(Icons.swap_vert, size: 26, color: AppColors.ink),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-            style: t.titleLarge,
-          ),
+            if (search.canUseLocation) ...[
+              const SizedBox(height: 12),
+              _MyLocationButton(search: search),
+            ],
+            const SizedBox(height: 12),
+            DepartureTimeRow(
+              time: search.departureTime,
+              onNow: () => search.setDepartureTime(null),
+              onLater: onPickLater,
+            ),
+            const SizedBox(height: 12),
+            TransitModeChips(
+              selected: search.modes,
+              onToggle: search.toggleMode,
+              excludeFlixBus: search.excludeFlixBus,
+              onToggleExcludeFlixBus: search.toggleExcludeFlixBus,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(60),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              ),
+              onPressed: search.loading ? null : onSearch,
+              icon: search.loading
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                    )
+                  : bigText
+                  ? const SizedBox.shrink()
+                  : const Icon(Icons.search, size: 26),
+              label: Text(
+                search.loading ? 'ĐANG TÌM…' : 'TÌM CHUYẾN TÀU',
+                style: t.labelLarge?.copyWith(color: AppColors.onPrimary, letterSpacing: 0.3),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        Text('Có thể chọn nhiều loại tàu.', style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
-        const SizedBox(height: 10),
-        TransitModeChips(selected: search.modes, onToggle: search.toggleMode),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-          onPressed: search.loading ? null : onSearch,
-          icon: search.loading
-              ? const SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
-                )
-              : bigText
-              ? const SizedBox.shrink() // chữ rất lớn: bỏ biểu tượng để "TÌM CHUYẾN TÀU" nằm gọn một dòng
-              : const Icon(Icons.search, size: 30),
-          label: Text(
-            search.loading ? 'ĐANG TÌM…' : 'TÌM CHUYẾN TÀU',
-            style: t.titleLarge?.copyWith(color: Colors.white, letterSpacing: 0.3),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-/// Nút lớn "Dùng vị trí hiện tại" + thông báo lỗi (kèm nút mở cài đặt nếu cần).
+/// Nút "Dùng vị trí hiện tại" + thông báo lỗi (kèm nút mở cài đặt nếu cần).
 class _MyLocationButton extends StatelessWidget {
   const _MyLocationButton({required this.search});
   final JourneySearchController search;
@@ -145,17 +163,17 @@ class _MyLocationButton extends StatelessWidget {
         OutlinedButton.icon(
           key: const Key('use-my-location'),
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(Touch.primary),
+            minimumSize: const Size.fromHeight(Touch.min),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            foregroundColor: AppColors.primary,
-            backgroundColor: active ? AppColors.primarySoft : AppColors.surface,
-            side: const BorderSide(color: AppColors.primary, width: 1.5),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            foregroundColor: AppColors.ok,
+            backgroundColor: AppColors.okSoft,
+            side: BorderSide(color: AppColors.secondary, width: active ? 2 : 1),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
           onPressed: search.locating ? null : search.useCurrentLocation,
           icon: search.locating
-              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
-              : Icon(active ? Icons.my_location : Icons.location_searching, size: iconSize(context, 26)),
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3))
+              : Icon(Icons.my_location, size: iconSize(context, 20)),
           label: Text(
             search.locating
                 ? 'Đang tìm vị trí của bạn…'
@@ -176,42 +194,6 @@ class _MyLocationButton extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _QuickStation extends StatelessWidget {
-  const _QuickStation({required this.station, required this.selected, required this.onTap});
-  final Station station;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Chọn ${station.name} làm ga đi',
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? AppColors.primary : AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: Touch.min),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Text(
-                station.name,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: selected ? AppColors.onPrimary : AppColors.primary, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

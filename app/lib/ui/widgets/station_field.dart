@@ -4,96 +4,84 @@ import '../../domain/models/station.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Ô chọn ga: nhãn "GA ĐI (Abfahrt)" phía trên, ô lớn có biểu tượng ghim và mũi tên.
-/// Bấm vào mở màn hình tìm ga toàn màn hình. Tên ga dài xuống dòng, không bị cắt.
-class StationField extends StatelessWidget {
-  const StationField({
+/// Hàng chọn ga nằm trong khung hợp nhất: biểu tượng + nhãn "GA ĐI (Abfahrt)" / "GA ĐẾN (Ankunft)" + tên ga.
+class StationRow extends StatelessWidget {
+  const StationRow({
     super.key,
     required this.label,
     required this.labelDe,
     required this.station,
+    required this.icon,
+    required this.iconColor,
     required this.onTap,
+    this.borderRadius = BorderRadius.zero,
   });
 
   final String label;
   final String labelDe;
   final Station? station;
+  final IconData icon;
+  final Color iconColor;
   final VoidCallback onTap;
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final s = station;
-    // Chữ rất lớn: bỏ mũi tên và giữ ghim nhỏ để tên ga dài ("Garmisch-Partenkirchen") không bị ngắt giữa từ.
-    final big = MediaQuery.textScalerOf(context).scale(1) > 1.2;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text.rich(
-            TextSpan(
+    final big = MediaQuery.textScalerOf(context).scale(1) > 1.25;
+    final effectiveIcon = (s?.isMyLocation ?? false) ? Icons.my_location : icon;
+    return Semantics(
+      button: true,
+      label: '$label: ${s?.name ?? 'chưa chọn'}. Bấm để chọn ga.',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: borderRadius,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: [
-                TextSpan(
-                  text: label.toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                Icon(
+                  effectiveIcon,
+                  size: big ? 22 : iconSize(context, 22),
+                  color: iconColor,
                 ),
-                TextSpan(
-                  text: ' ($labelDe)',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-            style: t.bodyLarge?.copyWith(color: AppColors.ink),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Semantics(
-          button: true,
-          label: '$label: ${s?.name ?? 'chưa chọn'}. Bấm để chọn ga.',
-          excludeSemantics: true,
-          child: Material(
-            color: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppColors.outline, width: 1.5),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        s?.isMyLocation ?? false ? Icons.my_location : Icons.place_outlined,
-                        size: big ? 26 : iconSize(context, 26),
-                        color: AppColors.ink,
-                      ),
-                      const SizedBox(width: 12),
-                      // Expanded + xuống dòng tự nhiên: "Frankfurt (Main) Flughafen Fernbahnhof" hiện đủ.
-                      Expanded(
-                        child: Text(
-                          s?.name ?? 'Bấm để chọn ga',
-                          style: t.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: s == null ? AppColors.inkMuted : AppColors.ink,
-                          ),
+                      Text(
+                        '${label.toUpperCase()} ($labelDe)',
+                        style: t.labelSmall?.copyWith(
+                          color: AppColors.inkMuted,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (!big) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.expand_more, size: iconSize(context, 26), color: AppColors.ink),
-                      ],
+                      const SizedBox(height: 2),
+                      Text(
+                        s?.name ?? 'Bấm để chọn ga',
+                        style: t.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: s == null ? AppColors.inkMuted : AppColors.ink,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
+                if (!big) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right, size: 24, color: AppColors.inkMuted),
+                ],
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

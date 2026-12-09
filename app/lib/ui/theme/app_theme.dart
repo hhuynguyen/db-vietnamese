@@ -16,8 +16,8 @@ ThemeData buildAppTheme() {
     onPrimary: AppColors.onPrimary,
     primaryContainer: AppColors.primarySoft,
     onPrimaryContainer: AppColors.primary,
-    secondary: AppColors.primary,
-    onSecondary: AppColors.onPrimary,
+    secondary: AppColors.secondary,
+    onSecondary: AppColors.onSecondary,
     error: AppColors.danger,
     onError: Colors.white,
     surface: AppColors.surface,
@@ -43,7 +43,7 @@ ThemeData buildAppTheme() {
   // Gộp với bộ chữ chuẩn để kiểu chữ dùng riêng (nút bấm…) cũng có đủ họ font Roboto.
   final text = Typography.material2021(platform: TargetPlatform.android).black.merge(baseText);
 
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
 
   return ThemeData(
     useMaterial3: true,
@@ -52,6 +52,12 @@ ThemeData buildAppTheme() {
     textTheme: text.apply(bodyColor: AppColors.ink, displayColor: AppColors.ink),
     materialTapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
     // Tắt hiệu ứng chuyển trang trượt phức tạp: chỉ mờ dần nhẹ.
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {TargetPlatform.android: FadeForwardsPageTransitionsBuilder()},
@@ -100,25 +106,26 @@ ThemeData buildAppTheme() {
     ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
-      elevation: 0,
+      elevation: 0.5,
+      shadowColor: const Color(0x14000000),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.divider, width: 1.5),
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: AppColors.divider, width: 1),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: AppColors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      fillColor: AppColors.surfaceLow,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.outline, width: 1.5),
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: AppColors.outline, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.primary, width: 3),
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
       ),
       labelStyle: text.bodyLarge?.copyWith(color: AppColors.inkMuted),
       hintStyle: text.bodyLarge?.copyWith(color: AppColors.inkMuted),

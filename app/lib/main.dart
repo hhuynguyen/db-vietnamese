@@ -10,6 +10,7 @@ import 'data/repositories/demo_journey_repository.dart';
 import 'data/repositories/journey_repository.dart';
 import 'data/repositories/transitous_journey_repository.dart';
 import 'data/tickets/ticket_store.dart';
+import 'services/db_gleis_service.dart';
 import 'state/settings_controller.dart';
 import 'state/tickets_controller.dart';
 
@@ -34,5 +35,13 @@ Future<void> main() async {
   final settings = SettingsController(store);
   final repo = makeRepository();
   final tickets = TicketsController(await LocalTicketStore.open())..load();
-  runApp(TauDucApp(repo: repo, settings: settings, tickets: tickets, location: const GeolocatorLocationService()));
+  runApp(
+    TauDucApp(
+      repo: repo,
+      settings: settings,
+      tickets: tickets,
+      location: const GeolocatorLocationService(),
+      gleisService: demoMode ? null : DbGleisService(),
+    ),
+  );
 }

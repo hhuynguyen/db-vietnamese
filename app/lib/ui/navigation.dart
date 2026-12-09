@@ -4,6 +4,7 @@ import '../data/repositories/journey_repository.dart';
 import '../domain/models/journey.dart';
 import '../domain/models/station.dart';
 import '../domain/models/transit_group.dart';
+import '../services/db_gleis_service.dart';
 import '../state/journey_search_controller.dart';
 import '../state/settings_controller.dart';
 import 'screens/alternatives_screen.dart';
@@ -11,17 +12,25 @@ import 'screens/journey_detail_screen.dart';
 
 /// Gom các bước điều hướng dùng chung giữa màn hình kết quả, chi tiết và thay thế.
 class AppNavigator {
-  const AppNavigator({required this.repo, required this.settings, this.modes = const {}});
+  const AppNavigator({
+    required this.repo,
+    required this.settings,
+    this.modes = const {},
+    this.excludeFlixBus = false,
+    this.gleisService,
+  });
   final JourneyRepository repo;
   final SettingsController settings;
 
   /// Loại phương tiện người dùng đã chọn – lộ trình thay thế dùng cùng bộ lọc.
   final Set<TransitGroup> modes;
+  final bool excludeFlixBus;
+  final DbGleisService? gleisService;
 
   void openDetails(BuildContext context, Journey j, {required Station from, required Station to}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => JourneyDetailScreen(journey: j, from: from, to: to, nav: this),
+        builder: (_) => JourneyDetailScreen(journey: j, from: from, to: to, nav: this, gleisService: gleisService),
       ),
     );
   }
@@ -76,10 +85,14 @@ class AppNavigator {
       time: r.time,
       excludeId: r.excludeId,
       modes: modes,
+      excludeFlixBus: excludeFlixBus,
     );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => AlternativesScreen(controller: AlternativesController(repo, req)..load(), nav: this),
+        builder: (_) => AlternativesScreen(
+          controller: AlternativesController(repo, req, gleisService: gleisService)..load(),
+          nav: this,
+        ),
       ),
     );
   }

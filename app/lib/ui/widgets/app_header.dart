@@ -18,19 +18,23 @@ class AppHeader extends StatelessWidget {
       color: AppColors.surface,
       child: Container(
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.divider, width: 1.5)),
+          border: Border(bottom: BorderSide(color: AppColors.divider, width: 2)),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(
           children: [
             Container(
               width: 44,
               height: 44,
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
-              child: const Image(image: AssetImage('assets/brand/logo_mark.png'), semanticLabel: 'Biểu tượng BahnVN'),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
+              child: const Image(
+                image: AssetImage('assets/brand/logo_mark.png'),
+                color: AppColors.onPrimary,
+                semanticLabel: 'Biểu tượng BahnVN',
+              ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Semantics(
                 header: true,
@@ -38,20 +42,33 @@ class AppHeader extends StatelessWidget {
                   maxScaleFactor: 1.3,
                   child: Text(
                     AppInfo.name,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
             ),
             FontSizeBar(settings: settings),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Thông tin ứng dụng',
-              onPressed: onInfo,
-              iconSize: 28,
-              color: AppColors.primary,
-              constraints: const BoxConstraints(minWidth: Touch.min, minHeight: Touch.primary),
-              icon: const Icon(Icons.info_outline),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Thông tin ứng dụng',
+              child: Material(
+                color: AppColors.surfaceLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  side: const BorderSide(color: AppColors.outline, width: 1),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onInfo,
+                  child: const SizedBox(
+                    width: Touch.primary,
+                    height: Touch.primary,
+                    child: Icon(Icons.info_outline, size: 26, color: AppColors.ink),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -75,15 +92,15 @@ class SectionIntro extends StatelessWidget {
       children: [
         Text(
           eyebrow.toUpperCase(),
-          style: t.labelMedium?.copyWith(color: AppColors.eyebrow, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+          style: t.labelMedium?.copyWith(color: AppColors.eyebrow, fontWeight: FontWeight.w700, letterSpacing: 0.5),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Semantics(
           header: true,
-          child: Text(title, style: t.headlineSmall?.copyWith(color: AppColors.primary)),
+          child: Text(title, style: t.headlineMedium?.copyWith(color: AppColors.ink)),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(subtitle!, style: t.bodyLarge?.copyWith(color: AppColors.inkMuted)),
         ],
       ],

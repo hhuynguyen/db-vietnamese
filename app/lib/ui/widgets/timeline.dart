@@ -172,11 +172,11 @@ class LineBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = lineStyleFor(leg);
     return Semantics(
-      label: 'Tuyến ${leg.line ?? leg.modeLabel}, ${leg.modeLabel}',
+      label: 'Tuyến ${leg.displayLine}, ${leg.displayModeLabel}',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(4)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -184,7 +184,7 @@ class LineBadge extends StatelessWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                leg.line ?? leg.modeLabel,
+                leg.displayLine,
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(color: s.foreground, fontWeight: FontWeight.w800),
               ),
@@ -196,30 +196,83 @@ class LineBadge extends StatelessWidget {
   }
 }
 
-/// Ô số đường ray màu xanh đậm ở bên phải tên ga ("Ray 8"); màu nâu cam khi đổi đường ray.
+/// Ô số đường ray ở bên dưới/phải tên ga ("Đường ray: 8"); khối cảnh báo hổ phách khi đổi đường ray;
+/// hoặc nhãn dịu "Đang cập nhật ray tại ga" nếu [showFallback] bật và chưa có số đường ray.
 class TrackBadge extends StatelessWidget {
-  const TrackBadge({super.key, required this.point});
+  const TrackBadge({super.key, required this.point, this.showFallback = false, this.fallbackText});
   final StopPoint point;
+  final bool showFallback;
+  final String? fallbackText;
+
+  static const _amberBorder = Color(0xFFB45309);
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final track = point.track;
-    if (track == null || track.isEmpty) return const SizedBox.shrink();
-    final changed = point.trackChanged;
-    return Semantics(
-      label: changed
-          ? 'Đường ray $track, đã đổi từ ${point.plannedTrack} (Gleiswechsel)'
-          : 'Đường ray $track (Gleis $track)',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: changed ? AppColors.change : const Color(0xFF1B2A4A),
-          borderRadius: BorderRadius.circular(6),
-        ),
+    if (track == null || track.isEmpty) {
+      if (!showFallback) return const SizedBox.shrink();
+      final text = fallbackText ?? 'Đang cập nhật ray tại ga';
+      return Semantics(
+        label: '$text. Chưa có thông tin đường ray hoặc bến đỗ cụ thể.',
+        excludeSemantics: true,
         child: Text(
-          'Ray $track',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+          text,
+          style: t.bodyLarge?.copyWith(
+            color: AppColors.inkMuted,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      );
+    }
+    final changed = point.trackChanged;
+    if (changed) {
+      final planned = point.plannedTrack;
+      return Semantics(
+        label: planned != null && planned.isNotEmpty
+            ? 'Đổi đường ray: trước là Ray $planned, chuyển sang Ray $track (Gleiswechsel)'
+            : 'Chuyển sang Ray $track (Gleiswechsel)',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.changeSoft,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _amberBorder, width: 1.5),
+          ),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (planned != null && planned.isNotEmpty) ...[
+                  TextSpan(
+                    text: 'Ray $planned',
+                    style: const TextStyle(
+                      decoration: TextDecoration.lineThrough,
+                      decorationThickness: 2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const TextSpan(text: '  '),
+                ],
+                TextSpan(
+                  text: '➔ Chuyển sang Ray $track (Gleiswechsel!)',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            style: t.bodyLarge?.copyWith(color: AppColors.change, height: 1.3),
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      label: 'Đường ray $track (Gleis $track)',
+      excludeSemantics: true,
+      child: Text(
+        'Đường ray: $track',
+        style: t.bodyLarge?.copyWith(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -235,7 +288,7 @@ class LineBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = legs.where((l) => l.durationMin > 0).toList();
     if (parts.isEmpty) return const SizedBox.shrink();
-    final names = parts.where((l) => !l.isWalk).map((l) => l.line ?? l.modeLabel).join(', rồi ');
+    final names = parts.where((l) => !l.isWalk).map((l) => l.displayLine).join(', rồi ');
     return Semantics(
       label: 'Các tuyến: $names',
       excludeSemantics: true,
@@ -269,7 +322,7 @@ class LineBar extends StatelessWidget {
       );
     }
     final s = lineStyleFor(leg);
-    final label = leg.line ?? '';
+    final label = leg.displayLine;
     return Container(
       height: 30,
       alignment: Alignment.center,

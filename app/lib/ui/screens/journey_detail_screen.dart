@@ -1,37 +1,71 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/walking_map.dart';
 import '../../domain/models/journey.dart';
 import '../../domain/models/station.dart';
 import '../../domain/vi_text.dart';
+import '../../services/db_gleis_service.dart';
 import '../navigation.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/leg_timeline.dart';
+import '../widgets/status_chip.dart';
+import '../widgets/sub_app_bar.dart';
 import '../widgets/timeline.dart';
 import '../widgets/transfer_warning.dart';
+import '../widgets/walking_map_button.dart';
 
 /// Chi tiết một lộ trình dạng dòng thời gian (Reiseplan):
 /// giờ bên trái, đường nối màu tuyến ở giữa, ga + đường ray bên phải.
-class JourneyDetailScreen extends StatelessWidget {
+class JourneyDetailScreen extends StatefulWidget {
   const JourneyDetailScreen({
     super.key,
     required this.journey,
     required this.from,
     required this.to,
     required this.nav,
+    this.now,
+    this.gleisService,
   });
 
   final Journey journey;
   final Station from;
   final Station to;
   final AppNavigator nav;
+  final DateTime? now;
+  final DbGleisService? gleisService;
+
+  @override
+  State<JourneyDetailScreen> createState() => _JourneyDetailScreenState();
+}
+
+class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
+  late Journey _journey = widget.journey;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshGleis();
+  }
+
+  Future<void> _refreshGleis() async {
+    final svc = widget.gleisService;
+    if (svc == null) return;
+    final updated = await svc.enrichJourney(_journey, onlyMissing: false);
+    if (!mounted || identical(updated, _journey)) return;
+    setState(() => _journey = updated);
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final j = journey;
+    final j = _journey;
+    final from = widget.from;
+    final to = widget.to;
+    final nav = widget.nav;
     final cancelled = j.status == JourneyStatus.cancelled;
+    final dateLabel = journeyDateLabel(j, now: widget.now);
 
     final rows = <Widget>[];
     var transferIndex = 0;
@@ -55,44 +89,64 @@ class JourneyDetailScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 72,
-        backgroundColor: AppColors.background,
-        leading: IconButton(
-          iconSize: 30,
-          tooltip: 'Quay lại',
-          constraints: const BoxConstraints(minWidth: Touch.primary, minHeight: Touch.primary),
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text('Chi tiết lộ trình', style: t.headlineSmall),
-      ),
+      appBar: const SubAppBar(title: 'Chi tiết lộ trình'),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
             Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: AppColors.outline, width: 1),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '${j.departure.actualText} – ${j.arrival.actualText}',
-                      style: t.headlineMedium?.copyWith(color: j.departure.isDelayed ? AppColors.danger : null),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          '${j.departure.actualText} → ${j.arrival.actualText}',
+                          style: t.headlineMedium?.copyWith(
+                            color: j.departure.isDelayed ? AppColors.danger : AppColors.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (dateLabel != null) JourneyDateBadge(label: dateLabel),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text('${durationText(j.durationMin)} · ${transfersText(j.transfersCount)}', style: t.bodyLarge),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${durationText(j.durationMin)} · ${transfersText(j.transfersCount)}',
+                      style: t.bodyLarge?.copyWith(color: AppColors.inkMuted),
+                    ),
                     const SizedBox(height: 12),
                     LineBar(legs: j.legs),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      children: [
-                        Text(j.legs.first.from.name, style: t.bodyMedium),
-                        Text(j.legs.last.to.name, style: t.bodyMedium),
-                      ],
+                    const SizedBox(height: 12),
+                    const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                    const SizedBox(height: 10),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Từ: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                          TextSpan(text: j.legs.first.from.name),
+                        ],
+                      ),
+                      style: t.bodyLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Đến: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                          TextSpan(text: j.legs.last.to.name),
+                        ],
+                      ),
+                      style: t.bodyLarge,
                     ),
                     if (j.departure.isDelayed && !cancelled) ...[
                       const SizedBox(height: 8),
@@ -113,7 +167,7 @@ class JourneyDetailScreen extends StatelessWidget {
                 onFindAlternative: () => nav.openAlternative(context, j, null, from: from, to: to),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Semantics(
               header: true,
               child: Text.rich(
@@ -126,11 +180,15 @@ class JourneyDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                style: t.titleLarge,
+                style: t.headlineSmall,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: AppColors.outline, width: 1),
+              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 16, 14, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
@@ -178,33 +236,55 @@ class TransferRow extends StatelessWidget {
   }
 }
 
-/// Chặng đi bộ: đường nét đứt màu xám.
+/// Chặng đi bộ: đường nét đứt màu xám kèm nút mở bản đồ đi bộ 1 chạm.
 class WalkRow extends StatelessWidget {
-  const WalkRow({super.key, required this.leg});
+  const WalkRow({super.key, required this.leg, this.mapLauncher});
   final Leg leg;
+  final MapUrlLauncher? mapLauncher;
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final dist = leg.distanceM != null && leg.distanceM! > 0 ? ' (${leg.distanceM} m)' : '';
+    final sameStation = leg.from.name == leg.to.name || leg.to.name.trim().isEmpty;
+    final prefix = sameStation
+        ? 'Đi bộ ${durationText(leg.durationMin)}$dist '
+        : 'Đi bộ ${durationText(leg.durationMin)}$dist đến ';
+    final target = sameStation ? 'sang đường ray khác' : leg.to.name.trim();
     return TimelineRow(
       dashed: true,
       topColor: AppColors.outline,
       bottomColor: AppColors.outline,
       time: Text(
         durationText(leg.durationMin),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+        style: t.bodyMedium?.copyWith(color: AppColors.inkMuted),
       ),
-      content: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.directions_walk, size: iconSize(context, 26), color: AppColors.inkMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              leg.from.name == leg.to.name ? 'Đi bộ$dist sang đường ray khác' : 'Đi bộ$dist đến ${leg.to.name}',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.directions_walk, size: iconSize(context, 26), color: AppColors.ink),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: prefix),
+                      TextSpan(
+                        text: target,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  style: t.bodyLarge?.copyWith(color: AppColors.ink),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 10),
+          WalkingMapButton(destination: leg.to, launcher: mapLauncher),
         ],
       ),
     );

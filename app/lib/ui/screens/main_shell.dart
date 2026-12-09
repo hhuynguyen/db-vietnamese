@@ -55,24 +55,98 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: MediaQuery.withClampedTextScaling(
         // Nhãn tab đã lớn sẵn; giới hạn để thanh dưới không chiếm nửa màn hình.
         maxScaleFactor: 1.4,
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          backgroundColor: AppColors.surface,
-          indicatorColor: AppColors.primarySoft,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.search, size: 30),
-              selectedIcon: Icon(Icons.search, size: 30, color: AppColors.primary),
-              label: 'Tra Tàu',
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.divider, width: 2)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 84),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _NavTab(
+                        icon: Icons.search,
+                        selectedIcon: Icons.search,
+                        label: 'Tra Tàu',
+                        selected: _tab == 0,
+                        onTap: () => setState(() => _tab = 0),
+                      ),
+                    ),
+                    Expanded(
+                      child: _NavTab(
+                        icon: Icons.confirmation_number_outlined,
+                        selectedIcon: Icons.confirmation_number,
+                        label: 'Vé Của Tôi',
+                        selected: _tab == 1,
+                        onTap: () => setState(() => _tab = 1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.confirmation_number_outlined, size: 30),
-              selectedIcon: Icon(Icons.confirmation_number, size: 30, color: AppColors.primary),
-              label: 'Vé Của Tôi',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTab extends StatelessWidget {
+  const _NavTab({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.primary : AppColors.inkMuted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.primarySoft : AppColors.surface,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: selected ? AppColors.primary : Colors.transparent, width: 4),
+              ),
             ),
-          ],
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(selected ? selectedIcon : icon, size: 28, color: fg),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -33,6 +33,7 @@ class DemoJourneyRepository implements JourneyRepository {
     DateTime? time,
     String? cursor,
     Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     final String raw;
