@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
@@ -12,7 +13,30 @@ const defaultGleisProxyUrl = String.fromEnvironment(
   defaultValue: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
 );
 
-/// Service bổ sung thông tin đường ray (Gleis / đổi ray) từ Cloudflare Worker Proxy (DB RIS::Boards).
+class _GeoStation {
+  const _GeoStation(this.eva, this.latE5, this.lonE5, this.weight);
+  final String eva;
+  final int latE5;
+  final int lonE5;
+  final int weight;
+}
+
+class _EvaIndex {
+  const _EvaIndex({
+    required this.ifopt,
+    required this.geo,
+    required this.names,
+  });
+
+  static const empty = _EvaIndex(ifopt: {}, geo: [], names: {});
+
+  final Map<String, String> ifopt;
+  final List<_GeoStation> geo;
+  final Map<String, String> names;
+}
+
+/// Service bổ sung thông tin đường ray (Gleis / đổi ray) từ Cloudflare Worker Proxy (DB OpenBoards).
+/// Độ phân giải mã EVA 3 tầng ngoại tuyến: IFOPT/DELFI ID -> Tọa độ GPS (<= 350 m) -> Tên ga chuẩn hóa.
 /// Theo mô hình Safe Fallback: mọi lỗi mạng / timeout đều trả về `null`, không làm gián đoạn UI.
 class DbGleisService {
   DbGleisService({
@@ -46,6 +70,9 @@ class DbGleisService {
   }
 
   static final _eva7Pattern = RegExp(r'^\d{7}$');
+  static final _ifoptPattern = RegExp(r'(de:\d+:\d+)', caseSensitive: false);
+  static final _trailingCityPattern = RegExp(r'^(.+?)\s*\(([^)]+)\)$');
+  static final _transitPrefixPattern = RegExp(r'^(?:s\+u|s|u)\s+', caseSensitive: false);
 
   static const _knownEva = <String, String>{
     'münchen hbf': '8000261',
@@ -66,6 +93,7 @@ class DbGleisService {
     'berlin südkreuz': '8011113',
     'berlin gesundbrunnen': '8011102',
     'berlin spandau': '8010404',
+    'berlin-charlottenburg': '8010403',
     'bochum hbf': '8000041',
     'braunschweig hbf': '8000049',
     'bad oeynhausen': '8000732',
@@ -120,20 +148,39 @@ class DbGleisService {
     'hanau hbf': '8000150',
   };
 
-  static Future<Map<String, String>>? _assetEvaFuture;
+  static Future<_EvaIndex>? _assetIndexFuture;
 
-  static Future<Map<String, String>> _loadAssetEvaMap() {
-    return _assetEvaFuture ??= () async {
+  static Future<_EvaIndex> _loadAssetEvaIndex() {
+    return _assetIndexFuture ??= () async {
       try {
         final raw = await rootBundle.loadString('assets/data/db_eva.json');
         final decoded = jsonDecode(raw);
-        if (decoded is! Map) return const <String, String>{};
-        return {
-          for (final e in decoded.entries)
-            if (e.key is String && e.value is String) e.key as String: e.value as String,
-        };
+        if (decoded is! Map) return _EvaIndex.empty;
+        final ifoptRaw = decoded['ifopt'] as Map? ?? const {};
+        final namesRaw = decoded['names'] as Map? ?? const {};
+        final geoRaw = decoded['geo'] as List? ?? const [];
+        return _EvaIndex(
+          ifopt: {
+            for (final e in ifoptRaw.entries)
+              if (e.key is String && e.value is String) e.key as String: e.value as String,
+          },
+          geo: [
+            for (final row in geoRaw)
+              if (row is List && row.length >= 4)
+                _GeoStation(
+                  row[0].toString(),
+                  (row[1] as num).toInt(),
+                  (row[2] as num).toInt(),
+                  (row[3] as num).toInt(),
+                ),
+          ],
+          names: {
+            for (final e in namesRaw.entries)
+              if (e.key is String && e.value is String) e.key as String: e.value as String,
+          },
+        );
       } catch (_) {
-        return const <String, String>{};
+        return _EvaIndex.empty;
       }
     }();
   }
@@ -151,46 +198,138 @@ class DbGleisService {
         .trim();
   }
 
-  static String? _lookupInMap(Map<String, String> map, String station) {
-    if (map.isEmpty) return null;
+  static List<String> _nameCandidates(String station) {
+    final out = <String>[];
+    void add(String s) {
+      final t = s.trim();
+      if (t.isNotEmpty && !out.contains(t)) out.add(t);
+    }
+
     final rawLower = station.trim().toLowerCase();
-    if (map.containsKey(rawLower)) return map[rawLower];
+    add(rawLower);
     final normalized = normalizeStationKeyForEva(station);
-    if (map.containsKey(normalized)) return map[normalized];
-    final noParens = normalized.replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (map.containsKey(noParens)) return map[noParens];
-    for (final variant in [normalized, noParens]) {
-      final ascii = variant
-          .replaceAll('ä', 'ae')
-          .replaceAll('ö', 'oe')
-          .replaceAll('ü', 'ue')
-          .replaceAll('ß', 'ss');
-      if (map.containsKey(ascii)) return map[ascii];
+    add(normalized);
+
+    final noPrefix = normalized.replaceFirst(_transitPrefixPattern, '');
+    add(noPrefix);
+
+    final cityMatch = _trailingCityPattern.firstMatch(noPrefix);
+    if (cityMatch != null) {
+      final stem = normalizeStationKeyForEva(cityMatch.group(1)!).replaceFirst(_transitPrefixPattern, '');
+      final city = cityMatch.group(2)!.trim();
+      if (stem.isNotEmpty && city.isNotEmpty) {
+        add('$city-$stem');
+        add('$city $stem');
+        add(stem);
+      }
+    }
+
+    final noParens = noPrefix.replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    add(noParens);
+
+    for (final v in [...out]) {
+      add(v.replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss'));
+    }
+    return out;
+  }
+
+  static String? _lookupInMap(Map<String, String> map, String station) {
+    if (map.isEmpty || station.trim().isEmpty) return null;
+    for (final c in _nameCandidates(station)) {
+      final hit = map[c];
+      if (hit != null) return hit;
     }
     return null;
   }
 
-  static Future<String?> _resolveEva(String rawEva, String station) async {
-    if (_eva7Pattern.hasMatch(rawEva)) return rawEva;
-    if (station.isEmpty) return null;
-    final fromKnown = _lookupInMap(_knownEva, station);
-    if (fromKnown != null) return fromKnown;
-    final assetMap = await _loadAssetEvaMap();
-    return _lookupInMap(assetMap, station);
+  static String? _lookupIfopt(_EvaIndex index, String? parentId, String? stopId) {
+    if (index.ifopt.isEmpty) return null;
+    for (final raw in [parentId, stopId]) {
+      if (raw == null || raw.trim().isEmpty) continue;
+      final m = _ifoptPattern.firstMatch(raw);
+      if (m == null) continue;
+      final hit = index.ifopt[m.group(1)!.toLowerCase()];
+      if (hit != null) return hit;
+    }
+    return null;
   }
 
-  /// Lấy thông tin đường ray cho ga [evaNumber] (hoặc [stationName]) và chuyến tàu [trainName].
+  static String? _lookupGeo(_EvaIndex index, double? lat, double? lon) {
+    if (lat == null || lon == null || !lat.isFinite || !lon.isFinite || index.geo.isEmpty) return null;
+    final targetLatE5 = (lat * 1e5).round();
+    final targetLonE5 = (lon * 1e5).round();
+    final cosLat = math.cos(lat * math.pi / 180.0);
+    const maxDistM = 350.0;
+
+    final matches = <(_GeoStation station, double distM)>[];
+    for (final g in index.geo) {
+      if ((g.latE5 - targetLatE5).abs() > 400 || (g.lonE5 - targetLonE5).abs() > 600) continue;
+      final dy = (g.latE5 - targetLatE5) * 1.1132; // mét / 1e-5 độ vĩ tuyến
+      final dx = (g.lonE5 - targetLonE5) * 1.1132 * cosLat;
+      final dist = math.sqrt(dx * dx + dy * dy);
+      if (dist <= maxDistM) matches.add((g, dist));
+    }
+    if (matches.isEmpty) return null;
+
+    matches.sort((a, b) => a.$2.compareTo(b.$2));
+    final minDist = matches.first.$2;
+    // Trong bán kính gần nhất + 120m (và <= 150m), ưu tiên ga chính có weight cao nhất (vd Berlin-Charlottenburg).
+    var best = matches.first;
+    for (final m in matches) {
+      if (m.$2 <= math.max(150.0, minDist + 120.0) && m.$1.weight > best.$1.weight) {
+        best = m;
+      }
+    }
+    return best.$1.eva;
+  }
+
+  static Future<String?> _resolveEva({
+    required String rawEva,
+    required String station,
+    double? lat,
+    double? lon,
+    String? stopId,
+    String? parentId,
+  }) async {
+    if (_eva7Pattern.hasMatch(rawEva)) return rawEva;
+    final index = await _loadAssetEvaIndex();
+
+    // Tầng 1: tra IFOPT / DELFI ID trực tiếp.
+    final fromIfopt = _lookupIfopt(index, parentId, stopId);
+    if (fromIfopt != null) return fromIfopt;
+
+    // Tầng 2: tra tọa độ GPS trong bán kính 350m (chống lệch tên giữa các bang/liên minh VBB, VRR, RMV...).
+    final fromGeo = _lookupGeo(index, lat, lon);
+    if (fromGeo != null) return fromGeo;
+
+    // Tầng 3: tra tên ga chuẩn hóa.
+    return _lookupInMap(_knownEva, station) ?? _lookupInMap(index.names, station);
+  }
+
+  /// Lấy thông tin đường ray cho ga [evaNumber] (hoặc [stationName], tọa độ, IFOPT) và chuyến tàu [trainName].
   /// Trả về `null` nếu thiếu tham số, quá thời gian (3.5s) hoặc có lỗi.
   Future<GleisInfo?> fetchGleis({
     required String evaNumber,
     required String trainName,
     String? stationName,
     DateTime? departureTime,
+    double? lat,
+    double? lon,
+    String? stopId,
+    String? parentId,
   }) async {
     final rawEva = evaNumber.trim();
     final train = trainName.trim();
     final station = stationName?.trim() ?? '';
-    final eva = (await _resolveEva(rawEva, station)) ?? rawEva;
+    final eva = (await _resolveEva(
+          rawEva: rawEva,
+          station: station,
+          lat: lat,
+          lon: lon,
+          stopId: stopId,
+          parentId: parentId,
+        )) ??
+        rawEva;
     if ((eva.isEmpty && station.isEmpty) || train.isEmpty || _baseUrl.isEmpty) return null;
 
     final timeKey = departureTime == null
@@ -232,7 +371,8 @@ class DbGleisService {
 
   /// Bổ sung thông tin đường ray cho các chặng tàu hỏa còn thiếu `track` (hoặc tất cả nếu [onlyMissing] = false).
   Future<Journey> enrichJourney(Journey journey, {bool onlyMissing = true}) async {
-    final targets = <int, (String eva, String train, String station, DateTime? depTime)>{};
+    final targets =
+        <int, (String eva, String train, String station, DateTime? depTime, StopPoint from)>{};
     for (var i = 0; i < journey.legs.length; i++) {
       final leg = journey.legs[i];
       if (leg.isWalk || leg.isSev || leg.mode == 'BUS' || leg.mode == 'COACH') continue;
@@ -240,8 +380,8 @@ class DbGleisService {
       final eva = leg.fromStationEva ?? '';
       final station = leg.from.name.trim();
       final train = leg.lineName;
-      if ((eva.isEmpty && station.isEmpty) || train.isEmpty) continue;
-      targets[i] = (eva, train, station, leg.from.time.planned ?? leg.from.time.actual);
+      if ((eva.isEmpty && station.isEmpty && leg.from.lat == null) || train.isEmpty) continue;
+      targets[i] = (eva, train, station, leg.from.time.planned ?? leg.from.time.actual, leg.from);
     }
     if (targets.isEmpty) return journey;
 
@@ -253,6 +393,10 @@ class DbGleisService {
           trainName: e.value.$2,
           stationName: e.value.$3,
           departureTime: e.value.$4,
+          lat: e.value.$5.lat,
+          lon: e.value.$5.lon,
+          stopId: e.value.$5.stopId,
+          parentId: e.value.$5.parentId,
         ),
     ]);
 

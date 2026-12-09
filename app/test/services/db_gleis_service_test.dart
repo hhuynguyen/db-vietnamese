@@ -194,4 +194,34 @@ void main() {
 
     expect(sentEvas, ['8000049', '8000732', '8000732', '8000240', '8003368', '8000294', '8004760']);
   });
+
+  test('tự động tra EVA bằng GPS và IFOPT khi tên vùng/liên minh khác với tên DB', () async {
+    final sentEvas = <String?>[];
+    final svc = DbGleisService(
+      baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
+      client: MockClient((req) async {
+        sentEvas.add(req.url.queryParameters['eva']);
+        return http.Response(jsonEncode({'planned_gleis': '2', 'actual_gleis': '2', 'is_changed': false}), 200);
+      }),
+    );
+
+    // Tên theo liên minh VBB ("S Charlottenburg Bhf (Berlin)") khớp DB "Berlin-Charlottenburg" (8010403) qua GPS & tên.
+    await svc.fetchGleis(
+      evaNumber: 'de-VBB_12345',
+      trainName: 'S5',
+      stationName: 'S Charlottenburg Bhf (Berlin)',
+      lat: 52.5048,
+      lon: 13.3037,
+    );
+
+    // Khớp IFOPT "de:06412:1" -> Frankfurt(M)Hauptwache (8006692).
+    await svc.fetchGleis(
+      evaNumber: 'de-DELFI_de:06412:1:0:1',
+      trainName: 'S1',
+      stationName: 'Hauptwache',
+      stopId: 'de-DELFI_de:06412:1:0:1',
+    );
+
+    expect(sentEvas, ['8010403', '8006692']);
+  });
 }
