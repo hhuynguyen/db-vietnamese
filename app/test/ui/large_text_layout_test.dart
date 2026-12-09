@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tau_duc/app.dart';
 import 'package:tau_duc/state/settings_controller.dart';
 import 'package:tau_duc/ui/screens/journey_detail_screen.dart';
+import 'package:tau_duc/ui/widgets/journey_card.dart';
 
 import '../support/fakes.dart';
 
@@ -75,6 +76,11 @@ void main() {
           await tapVisible(tester, airport.first);
           await tester.pumpAndSettle();
 
+          await tapVisible(tester, find.text('Tùy chọn giờ đi & loại tàu'));
+          await tester.pumpAndSettle();
+          await tapVisible(tester, find.text('Đi tàu nhanh'));
+          await tester.pumpAndSettle();
+
           await tapVisible(tester, find.text('TÌM CHUYẾN TÀU'));
           await tester.pumpAndSettle();
           expect(repo.journeyCalls, 1);
@@ -82,16 +88,16 @@ void main() {
           // Cuộn qua toàn bộ danh sách kết quả để mọi thẻ đều được dựng.
           final list = find.byType(Scrollable).first;
           await tester.scrollUntilVisible(find.text('Hủy chuyến (Zugausfall)'), 300, scrollable: list);
-          await tester.scrollUntilVisible(
-            find.textContaining('chỉ còn 3 phút', findRichText: true),
-            -300,
-            scrollable: list,
-          );
-          expect(find.text('Tìm lộ trình thay thế'), findsWidgets);
+          await tester.scrollUntilVisible(find.byType(JourneyCard).first, -300, scrollable: list);
+          // Thẻ danh sách đã tối giản: không còn banner chuyển gấp hay nút Chi tiết / Tìm chuyến khác,
+          // thay vào đó hiện ký hiệu "!" giữa 2 chặng trên thanh LineBar.
+          expect(find.textContaining('chỉ còn 3 phút', findRichText: true), findsNothing);
+          expect(find.text('Chi tiết'), findsNothing);
+          expect(find.text('Tìm chuyến khác'), findsNothing);
+          expect(find.byKey(const Key('tight-transfer-indicator')), findsWidgets);
 
-          // Mở màn hình chi tiết của chuyến đầu tiên.
-          await tester.scrollUntilVisible(find.text('Chi tiết').first, 200, scrollable: list);
-          await tapVisible(tester, find.text('Chi tiết').first);
+          // Nhấn trực tiếp vào thẻ chuyến đầu tiên để mở màn hình chi tiết.
+          await tapVisible(tester, find.byType(JourneyCard).first);
           await tester.pumpAndSettle();
           expect(find.text('Chi tiết lộ trình'), findsOneWidget);
           final detailList = find
@@ -108,13 +114,20 @@ void main() {
           }
           await tapVisible(tester, find.textContaining('trạm dừng ở giữa').first);
           await tester.pumpAndSettle();
-          await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-          await tester.pumpAndSettle();
 
-          // Tìm lộ trình thay thế từ ga đổi tàu.
-          await tapVisible(tester, find.byTooltip('Quay lại'));
+          // Cuộn trong trang chi tiết tới điểm chuyển tàu gấp & nút Tìm lộ trình thay thế.
+          await tester.scrollUntilVisible(
+            find.textContaining('chỉ còn 3 phút', findRichText: true),
+            200,
+            scrollable: detailList,
+          );
+          await tester.scrollUntilVisible(
+            find.text('Tìm lộ trình thay thế').first,
+            200,
+            scrollable: detailList,
+          );
           await tester.pumpAndSettle();
-          await tapVisible(tester, find.text('Tìm lộ trình thay thế').first);
+          await tester.tap(find.text('Tìm lộ trình thay thế').first);
           await tester.pumpAndSettle();
           expect(find.text('Lộ trình thay thế từ Nürnberg Hbf'), findsOneWidget);
           expect(repo.journeyCalls, 2);

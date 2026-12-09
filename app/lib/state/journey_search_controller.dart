@@ -60,8 +60,8 @@ class JourneySearchController extends ChangeNotifier {
   /// null = đi ngay bây giờ.
   DateTime? departureTime;
 
-  /// Loại phương tiện được chọn (mặc định: tất cả).
-  Set<TransitGroup> modes = TransitGroup.values.toSet();
+  /// Loại phương tiện được chọn (mặc định: chỉ đi tàu chậm / D-Ticket).
+  Set<TransitGroup> modes = {TransitGroup.regional, TransitGroup.local};
 
   /// Bỏ FlixBus và FlixTrain trên toàn hệ thống.
   bool excludeFlixBus = true;

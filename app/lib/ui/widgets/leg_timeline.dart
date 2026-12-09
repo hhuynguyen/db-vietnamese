@@ -41,9 +41,21 @@ class _LegTimelineState extends State<LegTimeline> {
         TimelineRow(
           topColor: color,
           bottomColor: color,
-          time: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(durationText(leg.durationMin), style: t.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+          timeAlignment: Alignment.centerRight,
+          time: Semantics(
+            label: durationText(leg.durationMin),
+            excludeSemantics: true,
+            child: Text(
+              compactDurationText(leg.durationMin),
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              softWrap: true,
+              style: t.bodyMedium?.copyWith(
+                color: AppColors.inkMuted,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

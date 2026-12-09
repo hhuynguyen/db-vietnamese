@@ -13,6 +13,7 @@ import 'package:tau_duc/app.dart';
 import 'package:tau_duc/domain/models/ticket.dart';
 import 'package:tau_duc/state/settings_controller.dart';
 import 'package:tau_duc/state/tickets_controller.dart';
+import 'package:tau_duc/ui/widgets/journey_card.dart';
 
 import '../support/fakes.dart';
 
@@ -109,11 +110,11 @@ void main() {
 
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 6000));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 30 && find.text('Chi tiết').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 30 && find.byType(JourneyCard).evaluate().isEmpty; i++) {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
         await tester.pumpAndSettle();
       }
-      await _tap(tester, find.text('Chi tiết').first);
+      await _tap(tester, find.byType(JourneyCard).first);
       await _tap(tester, find.textContaining('trạm dừng ở giữa').first);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_5_detail.png'));
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));

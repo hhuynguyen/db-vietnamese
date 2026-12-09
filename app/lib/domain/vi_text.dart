@@ -11,6 +11,14 @@ String durationText(int minutes) {
   return m == 0 ? '$h giờ' : '$h giờ $m phút';
 }
 
+/// Thời lượng gọn cho cột trái dòng thời gian (ví dụ "1g 38p", "2 giờ", "45 phút").
+String compactDurationText(int minutes) {
+  if (minutes < 60) return '$minutes phút';
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  return m == 0 ? '$h giờ' : '${h}g ${m}p';
+}
+
 String trackText(String? track) =>
     track == null || track.isEmpty ? 'Chưa có số đường ray' : 'Đường ray $track (Gleis $track)';
 

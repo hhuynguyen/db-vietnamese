@@ -129,7 +129,7 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
                       style: t.bodyLarge?.copyWith(color: AppColors.inkMuted),
                     ),
                     const SizedBox(height: 12),
-                    LineBar(legs: j.legs),
+                    LineBar(legs: j.legs, transfers: j.transfers),
                     const SizedBox(height: 14),
                     JourneyBreakdownChart(journey: j),
                     const SizedBox(height: 14),
@@ -191,10 +191,22 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
             ),
             const SizedBox(height: 12),
             Card(
+              clipBehavior: Clip.antiAlias,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 16, 14, 4),
+                padding: const EdgeInsets.fromLTRB(12, 16, 14, 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
               ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.surfaceLow,
+                foregroundColor: AppColors.ink,
+                side: const BorderSide(color: AppColors.divider, width: 1),
+              ),
+              onPressed: () => nav.openOtherTrains(context, j, from: from, to: to),
+              icon: Icon(Icons.update, size: iconSize(context, 22)),
+              label: const Text('Tìm chuyến khác'),
             ),
             const SizedBox(height: 8),
             const SourceFooter(),
@@ -264,9 +276,21 @@ class WalkRow extends StatelessWidget {
       dashed: true,
       topColor: AppColors.outline,
       bottomColor: AppColors.outline,
-      time: Text(
-        durationText(leg.durationMin),
-        style: t.bodyMedium?.copyWith(color: AppColors.inkMuted),
+      timeAlignment: Alignment.centerRight,
+      time: Semantics(
+        label: durationText(leg.durationMin),
+        excludeSemantics: true,
+        child: Text(
+          compactDurationText(leg.durationMin),
+          textAlign: TextAlign.right,
+          maxLines: 2,
+          softWrap: true,
+          style: t.bodyMedium?.copyWith(
+            color: AppColors.inkMuted,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -175,7 +175,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   journey: j,
                   onDetails: () =>
                       _nav.openDetails(context, j, from: s.from!, to: s.to!, onJourneyUpdated: s.applyUpdatedJourney),
-                  onOtherTrains: () => _nav.openOtherTrains(context, j, from: s.from!, to: s.to!),
                   onFindAlternative: (tr) => _nav.openAlternative(context, j, tr, from: s.from!, to: s.to!),
                 ),
                 const SizedBox(height: 16),

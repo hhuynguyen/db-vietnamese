@@ -67,7 +67,7 @@ void main() {
     expect(repo.lastFrom?.lat, 51.4785); // làm tròn 4 chữ số
     expect(repo.lastFrom?.lon, 7.2235);
     expect(repo.stationSearches, searchesBefore, reason: 'không tra lại mã ga cho vị trí GPS');
-    expect(find.text('4 chuyến phù hợp'), findsOneWidget);
+    expect(find.text('2 chuyến phù hợp'), findsOneWidget);
   });
 
   testWidgets('bị chặn quyền vị trí: báo tiếng Việt và mở được cài đặt ứng dụng', (tester) async {

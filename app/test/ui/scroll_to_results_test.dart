@@ -30,6 +30,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('TÌM CHUYẾN TÀU'));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('4 chuyến phù hợp')).dy, lessThan(120));
+    expect(tester.getTopLeft(find.text('2 chuyến phù hợp')).dy, lessThan(120));
   });
 }

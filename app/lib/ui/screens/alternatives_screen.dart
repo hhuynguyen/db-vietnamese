@@ -127,7 +127,6 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
                       to: req.to,
                       onJourneyUpdated: c.applyUpdatedJourney,
                     ),
-                    onOtherTrains: () => widget.nav.openOtherTrains(context, j, from: req.from, to: req.to),
                     onFindAlternative: (tr) => widget.nav.openAlternative(context, j, tr, from: req.from, to: req.to),
                   ),
                   const SizedBox(height: 16),

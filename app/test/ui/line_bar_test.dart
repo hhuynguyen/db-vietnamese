@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tau_duc/domain/models/journey.dart';
 import 'package:tau_duc/ui/theme/app_theme.dart';
 import 'package:tau_duc/ui/theme/line_style.dart';
+import 'package:tau_duc/ui/widgets/journey_card.dart';
 import 'package:tau_duc/ui/widgets/timeline.dart';
 
 StopPoint _stop(String name, {String? parentId, String? stopId}) => StopPoint(
@@ -221,5 +222,118 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.directions_walk), findsNWidgets(2));
     expect(tester.takeException(), isNull);
+  });
+
+  group('LineBar hiển thị ký hiệu "!" khi chuyển tàu gấp', () {
+    Transfer transfer({required bool tight, bool missed = false, int minutes = 3}) => Transfer(
+      station: 'Nürnberg Hbf',
+      minutes: minutes,
+      plannedMinutes: 15,
+      tight: tight,
+      missed: missed,
+    );
+
+    testWidgets('hiện ký hiệu "!" giữa 2 chặng chuyển gấp ở cả 1 hàng và khi xuống dòng', (tester) async {
+      final legs = [
+        _transit('RE5', 45),
+        _transit('10X', 30, mode: 'BUS'),
+        _transit('S9', 25, mode: 'SUBURBAN'),
+      ];
+      final transfers = [
+        transfer(tight: true, minutes: 3),
+        transfer(tight: false, minutes: 14),
+      ];
+
+      for (final width in [340.0, 220.0]) {
+        await tester.pumpWidget(_wrapWidth(width, LineBar(legs: legs, transfers: transfers)));
+        await tester.pumpAndSettle();
+
+        final badge = find.byKey(const Key('tight-transfer-indicator'));
+        expect(badge, findsOneWidget);
+        expect(find.text('!'), findsOneWidget);
+
+        // Nằm giữa RE5 (trái) và 10X (phải) khi trên 1 hàng.
+        if (width == 340.0) {
+          final re5Right = tester.getTopRight(find.text('RE5')).dx;
+          final badgeCenter = tester.getCenter(badge).dx;
+          final busLeft = tester.getTopLeft(find.text('10X')).dx;
+          expect(badgeCenter, greaterThan(re5Right));
+          expect(badgeCenter, lessThan(busLeft));
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('không hiện ký hiệu "!" khi thời gian đổi tàu bình thường', (tester) async {
+      final legs = [_transit('RE5', 45), _transit('S9', 25, mode: 'SUBURBAN')];
+      final transfers = [transfer(tight: false, minutes: 15)];
+
+      await tester.pumpWidget(_wrapWidth(340, LineBar(legs: legs, transfers: transfers)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tight-transfer-indicator')), findsNothing);
+      expect(find.text('!'), findsNothing);
+    });
+  });
+
+  testWidgets('JourneyCard tối giản ẩn accordion/nút cũ và kích hoạt onDetails khi chạm thẻ', (tester) async {
+    var detailTapped = false;
+    final journey = Journey(
+      id: 'j1',
+      departure: const TimePoint(
+        planned: null,
+        actual: null,
+        plannedText: '14:00',
+        actualText: '14:00',
+        delayMin: 0,
+        realtime: true,
+      ),
+      arrival: const TimePoint(
+        planned: null,
+        actual: null,
+        plannedText: '15:30',
+        actualText: '15:30',
+        delayMin: 0,
+        realtime: true,
+      ),
+      durationMin: 90,
+      transfersCount: 1,
+      status: JourneyStatus.onTime,
+      hasRealtime: true,
+      trackChanged: false,
+      tightTransfer: true,
+      transfers: const [
+        Transfer(
+          station: 'Nürnberg Hbf',
+          minutes: 3,
+          plannedMinutes: 15,
+          tight: true,
+          missed: false,
+        ),
+      ],
+      legs: [_transit('ICE 1005', 50, mode: 'HIGHSPEED_RAIL'), _transit('RE50', 37)],
+      lines: const ['ICE 1005', 'RE50'],
+    );
+
+    await tester.pumpWidget(
+      _wrapWidth(
+        360,
+        JourneyCard(
+          journey: journey,
+          onDetails: () => detailTapped = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chi tiết'), findsNothing);
+    expect(find.text('Tìm chuyến khác'), findsNothing);
+    expect(find.textContaining('Xem '), findsNothing);
+    expect(find.textContaining('chỉ còn 3 phút'), findsNothing);
+    expect(find.byKey(const Key('tight-transfer-indicator')), findsOneWidget);
+
+    await tester.tap(find.byType(JourneyCard));
+    await tester.pumpAndSettle();
+    expect(detailTapped, isTrue);
   });
 }

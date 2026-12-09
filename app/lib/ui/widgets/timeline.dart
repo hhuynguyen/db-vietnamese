@@ -16,6 +16,7 @@ class TimelineRow extends StatelessWidget {
   const TimelineRow({
     super.key,
     this.time,
+    this.timeAlignment = Alignment.topRight,
     required this.content,
     this.topColor,
     this.bottomColor,
@@ -25,6 +26,7 @@ class TimelineRow extends StatelessWidget {
   });
 
   final Widget? time;
+  final AlignmentGeometry timeAlignment;
   final Widget content;
   final Color? topColor;
   final Color? bottomColor;
@@ -32,7 +34,10 @@ class TimelineRow extends StatelessWidget {
   final bool dashed;
   final double bottomGap;
 
-  static double timeWidth(BuildContext context) => MediaQuery.textScalerOf(context).scale(18) * 3.1 + 6;
+  static double timeWidth(BuildContext context) {
+    final scaled = MediaQuery.textScalerOf(context).scale(18) * 3.1 + 12;
+    return scaled.clamp(76.0, 128.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +51,7 @@ class TimelineRow extends StatelessWidget {
             width: timeWidth(context),
             child: Padding(
               padding: EdgeInsets.only(bottom: bottomGap),
-              child: Align(alignment: Alignment.topRight, child: time ?? const SizedBox.shrink()),
+              child: Align(alignment: timeAlignment, child: time ?? const SizedBox.shrink()),
             ),
           ),
           SizedBox(
@@ -349,24 +354,36 @@ List<double> allocateSegmentWidths(
 }
 
 class _BarItem {
-  const _BarItem.transit(this.leg) : isWalk = false;
+  const _BarItem.transit(this.leg)
+      : isWalk = false,
+        transfer = null;
   const _BarItem.walk()
       : leg = null,
-        isWalk = true;
+        isWalk = true,
+        transfer = null;
+  const _BarItem.tightTransfer(this.transfer)
+      : leg = null,
+        isWalk = false;
 
   final Leg? leg;
   final bool isWalk;
+  final Transfer? transfer;
+
+  bool get isTightTransfer => transfer != null;
 }
 
 /// Thanh hiển thị các chặng phương tiện trên thẻ chuyến:
 /// - Bảng màu đồng bộ theo loại phương tiện (ICE/IC, RE/RB, S-Bahn, U-Bahn, Bus, SEV).
 /// - Chèn icon người đi bộ nhỏ gọn căn giữa theo chiều dọc khi có chặng đi bộ hoặc đổi loại phương tiện.
-/// - Tự mở rộng chặng ngắn trên 1 hàng khi đủ chỗ, và tự xuống dòng gọn bằng [Wrap] khi có nhiều chặng để không tràn/cắt chữ.
+/// - Chèn ký hiệu cảnh báo "!" gọn giữa hai chặng khi có chuyển tàu gấp hoặc nguy cơ lỡ chuyến.
+/// - Tự mở rộng chặng ngắn trên 1 hàng khi đủ chỗ, và tự xuống dòng gọn bằng [Wrap] (nhóm kèm ký hiệu nối) để không tràn/cắt chữ hay rớt dòng lẻ.
 class LineBar extends StatelessWidget {
-  const LineBar({super.key, required this.legs});
+  const LineBar({super.key, required this.legs, this.transfers = const []});
   final List<Leg> legs;
+  final List<Transfer> transfers;
 
   static const _walkWidth = 18.0;
+  static const _tightTransferWidth = 20.0;
   static const _gap = 5.0;
   static const _pillHeight = 28.0;
 
@@ -385,6 +402,8 @@ class LineBar extends StatelessWidget {
     final items = <_BarItem>[];
     Leg? lastTransit;
     var sawRawWalkSinceLastTransit = false;
+    var transitSeen = 0;
+    var transferIndex = 0;
     for (final part in legs) {
       final modeUpper = part.mode.trim().toUpperCase();
       final isWalkLeg = part.isWalk || modeUpper == 'WALK' || modeUpper == 'WALKING' || modeUpper == 'FOOT';
@@ -395,6 +414,11 @@ class LineBar extends StatelessWidget {
         }
         continue;
       }
+      Transfer? transfer;
+      if (transitSeen > 0 && transferIndex < transfers.length) {
+        transfer = transfers[transferIndex++];
+      }
+      transitSeen++;
       if (part.durationMin <= 0) continue;
       if (lastTransit != null &&
           !sawRawWalkSinceLastTransit &&
@@ -402,6 +426,9 @@ class LineBar extends StatelessWidget {
           !items.last.isWalk &&
           needsModeTransferWalk(lastTransit, part)) {
         items.add(const _BarItem.walk());
+      }
+      if (transfer != null && transfer.needsAttention) {
+        items.add(_BarItem.tightTransfer(transfer));
       }
       items.add(_BarItem.transit(part));
       lastTransit = part;
@@ -414,14 +441,15 @@ class LineBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = _buildItems();
     if (items.isEmpty) return const SizedBox.shrink();
-    final names = items.where((e) => !e.isWalk).map((e) => e.leg!.displayLine).join(', rồi ');
+    final names = items.where((e) => e.leg != null).map((e) => e.leg!.displayLine).join(', rồi ');
+    final hasTightTransfer = items.any((e) => e.isTightTransfer);
     final baseStyle = (Theme.of(context).textTheme.labelMedium ?? const TextStyle()).copyWith(
       fontSize: 13,
       fontWeight: FontWeight.w700,
     );
 
     return Semantics(
-      label: 'Các tuyến: $names',
+      label: hasTightTransfer ? 'Các tuyến: $names, có chuyển tàu gấp' : 'Các tuyến: $names',
       excludeSemantics: true,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
@@ -431,7 +459,7 @@ class LineBar extends StatelessWidget {
             if (!maxW.isFinite || maxW <= 0) return const SizedBox.shrink();
 
             final scaler = MediaQuery.textScalerOf(context);
-            final transitLegs = [for (final item in items) if (!item.isWalk) item.leg!];
+            final transitLegs = [for (final item in items) if (item.leg != null) item.leg!];
             if (transitLegs.isEmpty) {
               return Align(
                 alignment: Alignment.centerLeft,
@@ -440,6 +468,8 @@ class LineBar extends StatelessWidget {
             }
 
             final walkCount = items.where((e) => e.isWalk).length;
+            final tightCount = items.where((e) => e.isTightTransfer).length;
+            final connectorsWidth = walkCount * _walkWidth + tightCount * _tightTransferWidth;
             final fullWidths = [
               for (final l in transitLegs)
                 l.displayLine.trim().isEmpty
@@ -447,12 +477,11 @@ class LineBar extends StatelessWidget {
                     : _measureLabel(l.displayLine.trim(), baseStyle, scaler) + 24.0,
             ];
             final gapsWidth = math.max(0, items.length - 1) * _gap;
-            final requiredSingleRow =
-                fullWidths.fold<double>(0, (a, b) => a + b) + walkCount * _walkWidth + gapsWidth;
+            final requiredSingleRow = fullWidths.fold<double>(0, (a, b) => a + b) + connectorsWidth + gapsWidth;
 
             // Khi đủ chỗ trên 1 hàng: phân bổ tỷ lệ để giữ thanh cân đối và đọc trọn tên tuyến.
             if (requiredSingleRow <= maxW - 0.5) {
-              final transitAvailable = math.max(0.0, maxW - walkCount * _walkWidth - gapsWidth - 0.5);
+              final transitAvailable = math.max(0.0, maxW - connectorsWidth - gapsWidth - 0.5);
               final durationSum = math.max(
                 1,
                 transitLegs.fold<int>(0, (sum, l) => sum + l.durationMin),
@@ -470,6 +499,12 @@ class LineBar extends StatelessWidget {
                     if (i > 0) const SizedBox(width: _gap),
                     if (items[i].isWalk)
                       SizedBox(width: _walkWidth, height: _pillHeight, child: _walkIcon())
+                    else if (items[i].isTightTransfer)
+                      SizedBox(
+                        width: _tightTransferWidth,
+                        height: _pillHeight,
+                        child: _tightTransferBadge(items[i].transfer!),
+                      )
                     else
                       SizedBox(
                         width: allocated[transitPos++],
@@ -480,17 +515,31 @@ class LineBar extends StatelessWidget {
               );
             }
 
-            // Khi có nhiều chặng hoặc màn hình hẹp: xuống dòng gọn gàng, giữ nguyên kích thước & padding chuẩn.
+            // Khi có nhiều chặng hoặc màn hình hẹp: nhóm ký hiệu đi bộ / "!" đi liền với chặng kế tiếp để không rớt dòng lẻ.
+            final groups = <List<_BarItem>>[];
+            final pending = <_BarItem>[];
+            for (final item in items) {
+              if (item.leg == null) {
+                pending.add(item);
+              } else {
+                groups.add([...pending, item]);
+                pending.clear();
+              }
+            }
+            if (pending.isNotEmpty) {
+              if (groups.isNotEmpty) {
+                groups.last.addAll(pending);
+              } else {
+                groups.add([...pending]);
+              }
+            }
+
             return Wrap(
               spacing: 6,
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final item in items)
-                  if (item.isWalk)
-                    SizedBox(width: _walkWidth, height: _pillHeight, child: _walkIcon())
-                  else
-                    _transitPill(item.leg!, baseStyle, maxW),
+                for (final group in groups) _buildWrappedGroup(group, baseStyle, maxW),
               ],
             );
           },
@@ -499,9 +548,73 @@ class LineBar extends StatelessWidget {
     );
   }
 
+  Widget _buildWrappedGroup(List<_BarItem> group, TextStyle baseStyle, double maxW) {
+    var reservedWidth = 0.0;
+    for (final item in group) {
+      if (item.isWalk) reservedWidth += _walkWidth + _gap;
+      if (item.isTightTransfer) reservedWidth += _tightTransferWidth + _gap;
+    }
+    final availableForPill = math.max(40.0, maxW - reservedWidth);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        for (var i = 0; i < group.length; i++) ...[
+          if (i > 0) const SizedBox(width: _gap),
+          if (group[i].isWalk)
+            SizedBox(width: _walkWidth, height: _pillHeight, child: _walkIcon())
+          else if (group[i].isTightTransfer)
+            SizedBox(
+              width: _tightTransferWidth,
+              height: _pillHeight,
+              child: _tightTransferBadge(group[i].transfer!),
+            )
+          else
+            _transitPill(group[i].leg!, baseStyle, availableForPill),
+        ],
+      ],
+    );
+  }
+
   Widget _walkIcon() => const Center(
     child: Icon(Icons.directions_walk, size: 17, color: AppColors.inkMuted),
   );
+
+  Widget _tightTransferBadge(Transfer transfer) {
+    final msg = transfer.missed
+        ? 'Có thể đã lỡ chuyến nối'
+        : 'Chuyển tàu gấp (${transfer.minutes} phút)';
+    final bg = transfer.missed ? AppColors.danger : const Color(0xFFD97706);
+    return Center(
+      child: Tooltip(
+        message: msg,
+        child: Semantics(
+          label: msg,
+          excludeSemantics: true,
+          child: Container(
+            key: const Key('tight-transfer-indicator'),
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: bg,
+              shape: BoxShape.circle,
+            ),
+            child: const Text(
+              '!',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                height: 1.0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _transitPill(Leg leg, TextStyle baseStyle, double maxContainerWidth) {
     final s = lineStyleFor(leg);
