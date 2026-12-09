@@ -33,10 +33,11 @@ Json timePoint(String? planned, String? actual, bool realtime) {
 
 String? _trackFromDescription(String? desc) {
   if (desc == null) return null;
-  final m = RegExp(r'^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?)$', caseSensitive: false).firstMatch(
-    desc.trim(),
-  );
-  return m?.group(1);
+  final m = RegExp(
+    r'^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?(?:\s+[a-zA-Z](?:-[a-zA-Z])?)?)$',
+    caseSensitive: false,
+  ).firstMatch(desc.trim());
+  return m?.group(1)?.replaceAll(RegExp(r'\s+'), ' ');
 }
 
 Json _trackInfo(Json place) {

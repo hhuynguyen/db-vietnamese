@@ -180,6 +180,8 @@ test('lấy đường ray từ description khi track và scheduledTrack trống'
 
   assert.equal(mk({ description: 'Gleis 4' }), '4');
   assert.equal(mk({ description: 'Bstg. 12a' }), '12a');
+  assert.equal(mk({ description: 'Gleis 6 D-G' }), '6 D-G');
+  assert.equal(mk({ description: 'Gleis 11  A-C' }), '11 A-C');
   assert.equal(mk({ description: 'Gleis 9-10' }), null);
   assert.equal(mk({ track: '7', description: 'Gleis 4' }), '7');
 });

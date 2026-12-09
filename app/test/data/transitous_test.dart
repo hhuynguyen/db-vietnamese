@@ -163,6 +163,8 @@ void main() {
 
     expect((legWithDesc(desc: 'Gleis 4')['from'] as Map)['track'], '4');
     expect((legWithDesc(desc: 'Bstg. 12a')['from'] as Map)['track'], '12a');
+    expect((legWithDesc(desc: 'Gleis 6 D-G')['from'] as Map)['track'], '6 D-G');
+    expect((legWithDesc(desc: 'Gleis 11  A-C')['from'] as Map)['track'], '11 A-C');
     expect((legWithDesc(desc: 'Gleis 9-10')['from'] as Map)['track'], isNull);
     expect((legWithDesc(track: '7', desc: 'Gleis 4')['from'] as Map)['track'], '7');
   });

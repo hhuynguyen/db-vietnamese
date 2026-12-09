@@ -43,8 +43,10 @@ export function timePoint(planned, actual, hasRealtime) {
 
 function trackFromDescription(desc) {
   if (typeof desc !== 'string') return null;
-  const m = /^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?)$/i.exec(desc.trim());
-  return m ? m[1] : null;
+  const m = /^(?:Gleis|Bstg\.?|Bahnsteig|Steig)\s+([0-9]+[a-zA-Z]?(?:\s+[a-zA-Z](?:-[a-zA-Z])?)?)$/i.exec(
+    desc.trim(),
+  );
+  return m ? m[1].replace(/\s+/g, ' ') : null;
 }
 
 function trackInfo(place) {
