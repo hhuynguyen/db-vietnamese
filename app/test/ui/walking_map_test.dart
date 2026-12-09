@@ -93,6 +93,28 @@ void main() {
     expect(
       isSameStationWalk(
         _walkLeg(
+          fromName: 'Bad Oeynhausen Bahnhof/ZOB',
+          fromStopId: 'de:1',
+          toName: 'Bad Oeynhausen, Bf/ZOB',
+          distanceM: 107,
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      isSameStationWalk(
+        _walkLeg(
+          fromName: 'Bad Oeynhausen',
+          fromStopId: 'de:1',
+          toName: 'Bad Oeynhausen, Bf/ZOB',
+          distanceM: 107,
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      isSameStationWalk(
+        _walkLeg(
           fromName: 'Bochum Hbf (Gleis 3)',
           fromParentId: 'de:05911:100',
           toName: 'Bochum Hbf U-Bahn',
@@ -166,11 +188,11 @@ void main() {
       _wrap(
         WalkRow(
           leg: _walkLeg(
-            fromName: 'Münster Hbf',
+            fromName: 'Bad Oeynhausen Bahnhof/ZOB',
             fromStopId: 'de:1',
-            toName: 'Münster Hauptbahnhof',
-            durationMin: 2,
-            distanceM: 137,
+            toName: 'Bad Oeynhausen, Bf/ZOB',
+            durationMin: 5,
+            distanceM: 107,
           ),
         ),
       ),

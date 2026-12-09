@@ -172,7 +172,9 @@ void main() {
     expect(sent?.queryParameters['time'], '2026-12-09T02:17:00.000Z');
   });
 
-  test('tự động quy đổi mã EVA 7 số cho các ga lớn từ tên Transitous (Mainz, Köln Messe/Deutz, Osnabrück)', () async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('tự động quy đổi mã EVA 7 số cho hơn 8.000 ga Đức từ asset và tên ga biến thể', () async {
     final sentEvas = <String?>[];
     final svc = DbGleisService(
       baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
@@ -182,10 +184,14 @@ void main() {
       }),
     );
 
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:03101:1', trainName: 'RE70', stationName: 'Braunschweig Hauptbahnhof');
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:05770:1', trainName: 'RE6', stationName: 'Bad Oeynhausen Bahnhof/ZOB');
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:05770:2', trainName: 'RE78', stationName: 'Bad Oeynhausen, Bf/ZOB');
     await svc.fetchGleis(evaNumber: 'de-DELFI_de:07315:100', trainName: 'RB26', stationName: 'Mainz, Hauptbahnhof');
     await svc.fetchGleis(evaNumber: 'de-DELFI_de:05315:100', trainName: 'RE9', stationName: 'Köln Messe/Deutz Bf');
     await svc.fetchGleis(evaNumber: 'de-DELFI_de:03404:100', trainName: 'RE2', stationName: 'Osnabrück Hbf');
+    await svc.fetchGleis(evaNumber: 'de-DELFI_de:03101:2', trainName: 'RB40', stationName: 'Peine');
 
-    expect(sentEvas, ['8000240', '8003368', '8000294']);
+    expect(sentEvas, ['8000049', '8000732', '8000732', '8000240', '8003368', '8000294', '8004760']);
   });
 }

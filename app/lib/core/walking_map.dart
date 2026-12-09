@@ -23,8 +23,21 @@ bool hasValidDestination(StopPoint p) => hasValidCoordinates(p) || p.name.trim()
 String _normalizeStationName(String s) => s
     .trim()
     .toLowerCase()
+    .replaceAll(RegExp(r'[,/\-()]+'), ' ')
     .replaceAll(RegExp(r'\bhauptbahnhof\b'), 'hbf')
-    .replaceAll(RegExp(r'\s+'), ' ');
+    .replaceAll(RegExp(r'\bbahnhof\b'), 'bf')
+    .replaceAll(RegExp(r'\bbusbahnhof\b'), 'zob')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+String _coreStationName(String s) => _normalizeStationName(s)
+    .replaceAll(RegExp(r'\b(hbf|bf|zob|tief|oben)\b'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// Trả về true nếu điểm xuất phát của chặng đi bộ là vị trí hiện tại (GPS).
+bool isWalkFromCurrentLocation(Leg leg) =>
+    leg.from.name.trim() == 'Vị trí hiện tại' || (leg.from.stopId == null && leg.from.parentId == null);
 
 /// Trả về true nếu chặng đi bộ chỉ là di chuyển trong cùng một nhà ga (vd: sang cửa khác).
 bool isSameStationWalk(Leg leg) {
@@ -35,12 +48,14 @@ bool isSameStationWalk(Leg leg) {
       leg.from.parentId == leg.to.parentId) {
     return true;
   }
-  return _normalizeStationName(leg.from.name) == _normalizeStationName(toName);
+  if (_normalizeStationName(leg.from.name) == _normalizeStationName(toName)) return true;
+  if (!isWalkFromCurrentLocation(leg) && (leg.distanceM == null || leg.distanceM! <= 200)) {
+    final cFrom = _coreStationName(leg.from.name);
+    final cTo = _coreStationName(toName);
+    if (cFrom.isNotEmpty && cFrom == cTo) return true;
+  }
+  return false;
 }
-
-/// Trả về true nếu điểm xuất phát của chặng đi bộ là vị trí hiện tại (GPS).
-bool isWalkFromCurrentLocation(Leg leg) =>
-    leg.from.name.trim() == 'Vị trí hiện tại' || (leg.from.stopId == null && leg.from.parentId == null);
 
 String _formatEndpoint(StopPoint p) =>
     hasValidCoordinates(p) ? '${p.lat!.toStringAsFixed(6)},${p.lon!.toStringAsFixed(6)}' : p.name.trim();

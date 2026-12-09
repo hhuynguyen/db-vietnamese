@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../domain/models/journey.dart';
@@ -66,6 +67,8 @@ class DbGleisService {
     'berlin gesundbrunnen': '8011102',
     'berlin spandau': '8010404',
     'bochum hbf': '8000041',
+    'braunschweig hbf': '8000049',
+    'bad oeynhausen': '8000732',
     'dortmund hbf': '8000080',
     'düsseldorf hbf': '8000085',
     'düsseldorf flughafen': '8000082',
@@ -117,25 +120,63 @@ class DbGleisService {
     'hanau hbf': '8000150',
   };
 
-  static String? _resolveKnownEva(String station) {
-    final trimmed = station.trim();
-    if (trimmed.isEmpty) return null;
-    final rawLower = trimmed.toLowerCase();
-    if (_knownEva.containsKey(rawLower)) return _knownEva[rawLower];
-    final normalized = rawLower
+  static Future<Map<String, String>>? _assetEvaFuture;
+
+  static Future<Map<String, String>> _loadAssetEvaMap() {
+    return _assetEvaFuture ??= () async {
+      try {
+        final raw = await rootBundle.loadString('assets/data/db_eva.json');
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map) return const <String, String>{};
+        return {
+          for (final e in decoded.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+        };
+      } catch (_) {
+        return const <String, String>{};
+      }
+    }();
+  }
+
+  /// Chuẩn hóa tên ga để tra mã EVA (bỏ dấu phẩy, (tief)/(oben), Bf/Bahnhof/ZOB, Hauptbahnhof -> Hbf).
+  static String normalizeStationKeyForEva(String station) {
+    return station
+        .trim()
+        .toLowerCase()
         .replaceAll(',', ' ')
-        .replaceAll(RegExp(r'\s*\(tief\)\s*'), ' ')
+        .replaceAll(RegExp(r'\s*\((?:tief|oben)\)\s*'), ' ')
         .replaceAll(RegExp(r'\bhauptbahnhof\b'), 'hbf')
-        .replaceAll(RegExp(r'\s+(?:bf|bahnhof)$'), '')
+        .replaceAll(RegExp(r'\s+(?:(?:bf|bahnhof)\s*/\s*zob|zob|bf|bahnhof)$'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (_knownEva.containsKey(normalized)) return _knownEva[normalized];
-    final ascii = normalized
-        .replaceAll('ä', 'ae')
-        .replaceAll('ö', 'oe')
-        .replaceAll('ü', 'ue')
-        .replaceAll('ß', 'ss');
-    return _knownEva[ascii];
+  }
+
+  static String? _lookupInMap(Map<String, String> map, String station) {
+    if (map.isEmpty) return null;
+    final rawLower = station.trim().toLowerCase();
+    if (map.containsKey(rawLower)) return map[rawLower];
+    final normalized = normalizeStationKeyForEva(station);
+    if (map.containsKey(normalized)) return map[normalized];
+    final noParens = normalized.replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (map.containsKey(noParens)) return map[noParens];
+    for (final variant in [normalized, noParens]) {
+      final ascii = variant
+          .replaceAll('ä', 'ae')
+          .replaceAll('ö', 'oe')
+          .replaceAll('ü', 'ue')
+          .replaceAll('ß', 'ss');
+      if (map.containsKey(ascii)) return map[ascii];
+    }
+    return null;
+  }
+
+  static Future<String?> _resolveEva(String rawEva, String station) async {
+    if (_eva7Pattern.hasMatch(rawEva)) return rawEva;
+    if (station.isEmpty) return null;
+    final fromKnown = _lookupInMap(_knownEva, station);
+    if (fromKnown != null) return fromKnown;
+    final assetMap = await _loadAssetEvaMap();
+    return _lookupInMap(assetMap, station);
   }
 
   /// Lấy thông tin đường ray cho ga [evaNumber] (hoặc [stationName]) và chuyến tàu [trainName].
@@ -149,7 +190,7 @@ class DbGleisService {
     final rawEva = evaNumber.trim();
     final train = trainName.trim();
     final station = stationName?.trim() ?? '';
-    final eva = _eva7Pattern.hasMatch(rawEva) ? rawEva : (_resolveKnownEva(station) ?? rawEva);
+    final eva = (await _resolveEva(rawEva, station)) ?? rawEva;
     if ((eva.isEmpty && station.isEmpty) || train.isEmpty || _baseUrl.isEmpty) return null;
 
     final timeKey = departureTime == null
