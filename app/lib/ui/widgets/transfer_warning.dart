@@ -50,7 +50,7 @@ class AlertPanel extends StatelessWidget {
             backgroundColor: fg,
             foregroundColor: Colors.white,
             minimumSize: const Size(Touch.min, Touch.min),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
           ),
           onPressed: onFindAlternative,
           icon: Icon(Icons.alt_route, size: iconSize(context, 20)),
@@ -61,13 +61,20 @@ class AlertPanel extends StatelessWidget {
     return Semantics(
       container: true,
       child: plain
-          ? content
-          : Container(
-              padding: const EdgeInsets.all(16),
+          ? Container(
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: severe ? AppColors.dangerSoft : AppColors.warnSoft,
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: severe ? AppColors.danger : AppColors.warnBorder, width: 1),
+                borderRadius: BorderRadius.circular(Radii.control),
+              ),
+              child: content,
+            )
+          : Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: severe ? AppColors.dangerSoft : AppColors.warnSoft,
+                borderRadius: BorderRadius.circular(Radii.card),
+                border: Border.all(color: (severe ? AppColors.danger : AppColors.warnBorder).withValues(alpha: 0.35), width: 1),
               ),
               child: content,
             ),

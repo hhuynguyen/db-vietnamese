@@ -33,8 +33,8 @@ class WalkingMapButton extends StatelessWidget {
       minimumSize: const Size.fromHeight(Touch.primary),
       backgroundColor: AppColors.primarySoft,
       foregroundColor: AppColors.primary,
-      side: const BorderSide(color: AppColors.primary, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+      side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35), width: 1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );
     const label = Text('Mở bản đồ đi bộ', textAlign: TextAlign.center);

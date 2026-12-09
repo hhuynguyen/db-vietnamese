@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/walking_map.dart';
 import '../../domain/models/journey.dart';
 import '../theme/app_colors.dart';
 import '../theme/line_style.dart';
@@ -175,18 +178,22 @@ class LineBadge extends StatelessWidget {
       label: 'Tuyến ${leg.displayLine}, ${leg.displayModeLabel}',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(4)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: s.background,
+          borderRadius: BorderRadius.circular(8),
+          border: s.border != null ? Border.all(color: s.border!, width: 1) : null,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(s.icon, color: s.foreground, size: 22),
+            Icon(s.icon, color: s.foreground, size: 18),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 leg.displayLine,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: s.foreground, fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: s.foreground, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -269,16 +276,150 @@ class TrackBadge extends StatelessWidget {
   }
 }
 
-/// Thanh tuyến ngang trên thẻ chuyến: mỗi chặng một đoạn màu, dài theo thời gian đi.
+final _lineTypePrefixPattern = RegExp(r'^([A-Za-z]+)');
+
+/// Rút gọn tên tuyến sang loại tàu (ví dụ "RE54" -> "RE", "S8" -> "S", "SEV RE54" -> "SEV").
+String shortLineType(Leg leg) {
+  if (leg.isSev) return 'SEV';
+  final name = leg.displayLine.trim();
+  final match = _lineTypePrefixPattern.firstMatch(name);
+  if (match != null) return match.group(1)!;
+  return switch (leg.mode) {
+    'BUS' || 'COACH' => 'Bus',
+    'TRAM' => 'Tram',
+    'SUBWAY' || 'METRO' => 'U',
+    'SUBURBAN' => 'S',
+    'FERRY' => 'F',
+    _ => name,
+  };
+}
+
+/// Phân bổ độ rộng các chặng sao cho mọi chặng đạt tối thiểu [minWidths],
+/// tự động lấy bớt từ các chặng dài hơn để nhường chỗ cho chặng ngắn.
+List<double> allocateSegmentWidths(
+  List<double> naturalWidths,
+  List<double> minWidths,
+  double totalWidth,
+) {
+  final n = naturalWidths.length;
+  if (n == 0) return const [];
+  if (totalWidth <= 0) return List<double>.filled(n, 0);
+
+  final minSum = minWidths.fold<double>(0, (sum, w) => sum + w);
+  if (minSum >= totalWidth) {
+    if (minSum <= 0) return List<double>.filled(n, totalWidth / n);
+    final scale = totalWidth / minSum;
+    return [for (final w in minWidths) w * scale];
+  }
+
+  final locked = List<bool>.filled(n, false);
+  final widths = List<double>.filled(n, 0);
+  var remaining = totalWidth;
+
+  while (true) {
+    var unlockedNaturalSum = 0.0;
+    var unlockedCount = 0;
+    for (var i = 0; i < n; i++) {
+      if (!locked[i]) {
+        unlockedNaturalSum += naturalWidths[i];
+        unlockedCount++;
+      }
+    }
+    if (unlockedCount == 0) break;
+
+    var newlyLocked = false;
+    for (var i = 0; i < n; i++) {
+      if (locked[i]) continue;
+      final candidate = unlockedNaturalSum > 0
+          ? remaining * naturalWidths[i] / unlockedNaturalSum
+          : remaining / unlockedCount;
+      if (candidate < minWidths[i] - 0.01) {
+        widths[i] = minWidths[i];
+        locked[i] = true;
+        remaining -= minWidths[i];
+        newlyLocked = true;
+      } else {
+        widths[i] = candidate;
+      }
+    }
+    if (!newlyLocked) break;
+  }
+
+  return widths;
+}
+
+class _BarItem {
+  const _BarItem.transit(this.leg) : isWalk = false;
+  const _BarItem.walk()
+      : leg = null,
+        isWalk = true;
+
+  final Leg? leg;
+  final bool isWalk;
+}
+
+/// Thanh hiển thị các chặng phương tiện trên thẻ chuyến:
+/// - Bảng màu đồng bộ theo loại phương tiện (ICE/IC, RE/RB, S-Bahn, U-Bahn, Bus, SEV).
+/// - Chèn icon người đi bộ nhỏ gọn căn giữa theo chiều dọc khi có chặng đi bộ hoặc đổi loại phương tiện.
+/// - Tự mở rộng chặng ngắn trên 1 hàng khi đủ chỗ, và tự xuống dòng gọn bằng [Wrap] khi có nhiều chặng để không tràn/cắt chữ.
 class LineBar extends StatelessWidget {
   const LineBar({super.key, required this.legs});
   final List<Leg> legs;
 
+  static const _walkWidth = 18.0;
+  static const _gap = 5.0;
+  static const _pillHeight = 28.0;
+
+  double _measureLabel(String text, TextStyle style, TextScaler scaler) {
+    if (text.isEmpty) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    return painter.width.ceilToDouble();
+  }
+
+  List<_BarItem> _buildItems() {
+    final items = <_BarItem>[];
+    Leg? lastTransit;
+    var sawRawWalkSinceLastTransit = false;
+    for (final part in legs) {
+      final modeUpper = part.mode.trim().toUpperCase();
+      final isWalkLeg = part.isWalk || modeUpper == 'WALK' || modeUpper == 'WALKING' || modeUpper == 'FOOT';
+      if (isWalkLeg) {
+        sawRawWalkSinceLastTransit = true;
+        if (isRealWalkingLeg(part) && (items.isEmpty || !items.last.isWalk)) {
+          items.add(const _BarItem.walk());
+        }
+        continue;
+      }
+      if (part.durationMin <= 0) continue;
+      if (lastTransit != null &&
+          !sawRawWalkSinceLastTransit &&
+          items.isNotEmpty &&
+          !items.last.isWalk &&
+          needsModeTransferWalk(lastTransit, part)) {
+        items.add(const _BarItem.walk());
+      }
+      items.add(_BarItem.transit(part));
+      lastTransit = part;
+      sawRawWalkSinceLastTransit = false;
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final parts = legs.where((l) => l.durationMin > 0).toList();
-    if (parts.isEmpty) return const SizedBox.shrink();
-    final names = parts.where((l) => !l.isWalk).map((l) => l.displayLine).join(', rồi ');
+    final items = _buildItems();
+    if (items.isEmpty) return const SizedBox.shrink();
+    final names = items.where((e) => !e.isWalk).map((e) => e.leg!.displayLine).join(', rồi ');
+    final baseStyle = (Theme.of(context).textTheme.labelMedium ?? const TextStyle()).copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+    );
+
     return Semantics(
       label: 'Các tuyến: $names',
       excludeSemantics: true,
@@ -286,16 +427,70 @@ class LineBar extends StatelessWidget {
         maxScaleFactor: 1.3,
         child: LayoutBuilder(
           builder: (context, box) {
-            final total = parts.fold<int>(0, (a, l) => a + l.durationMin);
-            return Row(
-              children: [
-                for (var i = 0; i < parts.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 3),
-                  Expanded(
-                    flex: parts[i].durationMin.clamp(1, 100000),
-                    child: _segment(context, parts[i], box.maxWidth * parts[i].durationMin / total),
-                  ),
+            final maxW = box.maxWidth;
+            if (!maxW.isFinite || maxW <= 0) return const SizedBox.shrink();
+
+            final scaler = MediaQuery.textScalerOf(context);
+            final transitLegs = [for (final item in items) if (!item.isWalk) item.leg!];
+            if (transitLegs.isEmpty) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: _walkIcon(),
+              );
+            }
+
+            final walkCount = items.where((e) => e.isWalk).length;
+            final fullWidths = [
+              for (final l in transitLegs)
+                l.displayLine.trim().isEmpty
+                    ? 28.0
+                    : _measureLabel(l.displayLine.trim(), baseStyle, scaler) + 24.0,
+            ];
+            final gapsWidth = math.max(0, items.length - 1) * _gap;
+            final requiredSingleRow =
+                fullWidths.fold<double>(0, (a, b) => a + b) + walkCount * _walkWidth + gapsWidth;
+
+            // Khi đủ chỗ trên 1 hàng: phân bổ tỷ lệ để giữ thanh cân đối và đọc trọn tên tuyến.
+            if (requiredSingleRow <= maxW - 0.5) {
+              final transitAvailable = math.max(0.0, maxW - walkCount * _walkWidth - gapsWidth - 0.5);
+              final durationSum = math.max(
+                1,
+                transitLegs.fold<int>(0, (sum, l) => sum + l.durationMin),
+              );
+              final naturalWidths = [
+                for (final l in transitLegs) transitAvailable * l.durationMin.clamp(1, 100000) / durationSum,
+              ];
+              final allocated = allocateSegmentWidths(naturalWidths, fullWidths, transitAvailable);
+
+              var transitPos = 0;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(width: _gap),
+                    if (items[i].isWalk)
+                      SizedBox(width: _walkWidth, height: _pillHeight, child: _walkIcon())
+                    else
+                      SizedBox(
+                        width: allocated[transitPos++],
+                        child: _transitPill(items[i].leg!, baseStyle, maxW),
+                      ),
+                  ],
                 ],
+              );
+            }
+
+            // Khi có nhiều chặng hoặc màn hình hẹp: xuống dòng gọn gàng, giữ nguyên kích thước & padding chuẩn.
+            return Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final item in items)
+                  if (item.isWalk)
+                    SizedBox(width: _walkWidth, height: _pillHeight, child: _walkIcon())
+                  else
+                    _transitPill(item.leg!, baseStyle, maxW),
               ],
             );
           },
@@ -304,29 +499,40 @@ class LineBar extends StatelessWidget {
     );
   }
 
-  Widget _segment(BuildContext context, Leg leg, double width) {
-    if (leg.isWalk) {
-      return Container(
-        height: 8,
-        decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(4)),
-      );
-    }
+  Widget _walkIcon() => const Center(
+    child: Icon(Icons.directions_walk, size: 17, color: AppColors.inkMuted),
+  );
+
+  Widget _transitPill(Leg leg, TextStyle baseStyle, double maxContainerWidth) {
     final s = lineStyleFor(leg);
-    final label = leg.displayLine;
+    final label = leg.displayLine.trim();
+    final maxTextWidth = math.max(0.0, maxContainerWidth - 24.0);
     return Container(
-      height: 30,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: s.background, borderRadius: BorderRadius.circular(2)),
-      child: width >= 56 && label.isNotEmpty
-          ? Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              softWrap: false,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: s.foreground, fontWeight: FontWeight.w800),
-            )
-          : null,
+      height: _pillHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: s.background,
+        borderRadius: BorderRadius.circular(8),
+        border: s.border != null ? Border.all(color: s.border!, width: 1) : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxTextWidth),
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: baseStyle.copyWith(color: s.foreground),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

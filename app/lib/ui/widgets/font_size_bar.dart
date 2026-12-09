@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/settings_controller.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
-/// Cụm nút A− / A+ / A++ liền khối ở thanh tiêu đề. Nút đang chọn tô xanh đậm.
-/// Chữ trên nút không phóng to theo cài đặt để cụm nút luôn vừa thanh tiêu đề.
+/// Cụm nút A− / A+ / A++ kiểu CupertinoSegmentedControl. Nút đang chọn tô xanh đậm.
+/// Chữ trên nút không phóng to theo cài đặt để cụm nút luôn vừa thanh/sheet.
 class FontSizeBar extends StatelessWidget {
   const FontSizeBar({super.key, required this.settings});
   final SettingsController settings;
@@ -15,22 +16,21 @@ class FontSizeBar extends StatelessWidget {
       child: ListenableBuilder(
         listenable: settings,
         builder: (context, _) => Container(
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(2),
-            border: Border.all(color: AppColors.outline, width: 1),
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(Radii.control),
+            border: Border.all(color: AppColors.divider, width: 0.8),
           ),
-          clipBehavior: Clip.antiAlias,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final level in FontLevel.values) ...[
-                if (level != FontLevel.values.first)
-                  Container(width: 1.5, height: 44, color: AppColors.outline),
+              for (var i = 0; i < FontLevel.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
                 _LevelButton(
-                  level: level,
-                  selected: settings.fontLevel == level,
-                  onTap: () => settings.setFontLevel(level),
+                  level: FontLevel.values[i],
+                  selected: settings.fontLevel == FontLevel.values[i],
+                  onTap: () => settings.setFontLevel(FontLevel.values[i]),
                 ),
               ],
             ],
@@ -62,11 +62,13 @@ class _LevelButton extends StatelessWidget {
       child: Tooltip(
         message: level.semanticLabel,
         child: Material(
-          color: selected ? AppColors.primary : AppColors.surface,
+          color: selected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
           child: InkWell(
+            borderRadius: BorderRadius.circular(9),
             onTap: onTap,
             child: SizedBox(
-              width: 44,
+              width: 56,
               height: 44,
               child: Center(
                 child: Text(

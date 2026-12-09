@@ -141,7 +141,7 @@ class _StationPickerScreenState extends State<StationPickerScreen> {
                 ),
               if (_error != null) MessageBox(message: _error!, icon: Icons.search_off),
               if (query.length >= 2 && _results.isNotEmpty) ...[
-                const _Heading('Kết quả tìm kiếm'),
+                const _Heading('KẾT QUẢ TÌM KIẾM'),
                 _StationListCard(
                   stations: _results,
                   icon: Icons.train,
@@ -150,7 +150,7 @@ class _StationPickerScreenState extends State<StationPickerScreen> {
                   onPick: _pick,
                 ),
               ] else if (query.length < 2) ...[
-                const _Heading('Ga quen thuộc'),
+                const _Heading('GA QUEN THUỘC'),
                 _StationListCard(
                   stations: widget.settings.quickStations,
                   icon: Icons.train,
@@ -160,7 +160,7 @@ class _StationPickerScreenState extends State<StationPickerScreen> {
                 ),
                 if (widget.settings.recent.isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  const _Heading('Đã tìm gần đây'),
+                  const _Heading('ĐÃ TÌM GẦN ĐÂY'),
                   _StationListCard(
                     stations: widget.settings.recent,
                     icon: Icons.history,
@@ -261,7 +261,16 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge)),
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.inkMuted,
+          letterSpacing: 0.6,
+        ),
+      ),
+    ),
   );
 }

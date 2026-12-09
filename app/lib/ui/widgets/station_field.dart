@@ -56,21 +56,19 @@ class StationRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (s == null) ...[
-                        Text(
-                          label.toUpperCase(),
-                          style: t.labelSmall?.copyWith(
-                            color: AppColors.inkMuted,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                          ),
+                      Text(
+                        label.toUpperCase(),
+                        style: t.labelSmall?.copyWith(
+                          color: AppColors.inkMuted,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
                         ),
-                        const SizedBox(height: 2),
-                      ],
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         s?.name ?? 'Bấm để chọn ga',
                         style: t.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: s == null ? FontWeight.w500 : FontWeight.w700,
                           color: s == null ? AppColors.inkMuted : AppColors.ink,
                         ),
                       ),

@@ -1,7 +1,7 @@
 /// Thông tin ứng dụng dùng chung (tên, phiên bản, nguồn dữ liệu).
 abstract final class AppInfo {
   static const name = 'BahnVN';
-  static const version = '1.0.0';
+  static const version = '1.0.1';
 
   /// Link kho mã nguồn công khai. Đổi khi build: `--dart-define=APP_SOURCE_URL=https://github.com/<tai-khoan>/<kho>`
   static const sourceUrl = String.fromEnvironment(

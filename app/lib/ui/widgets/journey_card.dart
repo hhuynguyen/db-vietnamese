@@ -5,11 +5,14 @@ import '../../domain/vi_text.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'adaptive_button_row.dart';
+import 'disclosure_section.dart';
 import 'leg_summary.dart';
 import 'status_chip.dart';
+import 'timeline.dart';
 import 'transfer_warning.dart';
 
-/// Thẻ một chuyến: Giờ đi – Giờ đến – Thời gian – Số lần đổi tàu – Trạng thái trễ/ray.
+/// Thẻ một chuyến chuẩn Apple HIG: phân cấp rõ Giờ đi/đến (Hero) → Trực quan tuyến (LineBar)
+/// → Cảnh báo khẩn (nếu có) → Chi tiết các chặng ẩn gọn trong mục xổ ra → Hành động chính/phụ.
 class JourneyCard extends StatelessWidget {
   const JourneyCard({
     super.key,
@@ -28,8 +31,24 @@ class JourneyCard extends StatelessWidget {
   final void Function(Transfer? transfer) onFindAlternative;
   final DateTime? now;
 
+  String? _disclosureSubtitle(Journey j) {
+    final legs = j.transitLegs.toList();
+    if (legs.isEmpty) return null;
+    final first = legs.first;
+    final track = first.from.track;
+    final lineSummary = legs.map((l) => l.displayLine).join(' → ');
+    if (track != null && track.isNotEmpty) {
+      final trackDesc = first.from.trackChanged && first.from.plannedTrack != null
+          ? 'Cửa ${first.from.plannedTrack} ➔ $track'
+          : 'Cửa $track';
+      return '${first.displayLine}: $trackDesc';
+    }
+    return 'Tuyến $lineSummary';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final j = journey;
     final cancelled = j.status == JourneyStatus.cancelled;
     final first = j.firstTransit;
@@ -41,35 +60,56 @@ class JourneyCard extends StatelessWidget {
     final showStatus =
         !(j.status == JourneyStatus.delayed && (j.departure.isDelayed || j.arrival.isDelayed));
     final showTopTrackChange = first != null && first.from.trackChanged && !trackInline;
+    final transferShort = j.transfersCount == 0 ? 'Đi thẳng' : '${j.transfersCount} đổi tàu';
+    final transitCount = j.transitLegs.length;
 
     return Card(
       shape: cancelled
           ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-              side: const BorderSide(color: AppColors.danger, width: 1),
+              borderRadius: BorderRadius.circular(Radii.card),
+              side: BorderSide(color: AppColors.danger.withValues(alpha: 0.65), width: 1.2),
             )
           : null,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (showStatus || showTopTrackChange) ...[
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  if (showStatus) _statusChip(j),
-                  if (showTopTrackChange)
-                    StatusChip(
-                      plain: true,
-                      tone: ChipTone.change,
-                      text: 'Đổi cửa: ${first.from.track} thay vì ${first.from.plannedTrack} (Gleiswechsel)',
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-            ],
+            // Tầng 3: Nhãn trạng thái & tóm tắt thời gian/đổi tàu
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (showStatus) _statusChip(j),
+                    if (dateLabel != null) JourneyDateBadge(label: dateLabel),
+                    if (showTopTrackChange)
+                      StatusChip(
+                        plain: true,
+                        tone: ChipTone.change,
+                        text: 'Đổi cửa: ${first.from.track} thay vì ${first.from.plannedTrack}',
+                      ),
+                  ],
+                ),
+                Text(
+                  '${durationText(j.durationMin)} · $transferShort',
+                  style: t.bodyMedium?.copyWith(
+                    color: AppColors.inkMuted,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Spacing.md),
+
+            // Tầng 1 (Hero): Giờ đi -> Giờ đến lớn, số thẳng hàng
             Semantics(
               label:
                   'Đi lúc ${j.departure.actualText}, đến lúc ${j.arrival.actualText}'
@@ -81,21 +121,21 @@ class JourneyCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   _Time(point: j.departure, cancelled: cancelled),
-                  Icon(Icons.arrow_forward, size: iconSize(context, 30), color: AppColors.inkMuted),
+                  Icon(Icons.arrow_forward, size: iconSize(context, 26), color: AppColors.inkMuted),
                   _Time(point: j.arrival, cancelled: cancelled),
-                  if (dateLabel != null) JourneyDateBadge(label: dateLabel),
                 ],
               ),
             ),
             if (!cancelled && j.departure.isDelayed) _delayLine(context, 'Giờ đi', j.departure),
             if (!cancelled && j.arrival.isDelayed) _delayLine(context, 'Giờ đến', j.arrival),
-            const SizedBox(height: 14),
-            LegSummary(journey: j),
-            const SizedBox(height: 12),
-            _InfoLine(icon: Icons.schedule, text: 'Thời gian đi: ${durationText(j.durationMin)}'),
-            _InfoLine(icon: Icons.transfer_within_a_station, text: transfersText(j.transfersCount)),
+            const SizedBox(height: Spacing.md),
+
+            // Trực quan tỷ lệ các chặng bằng thanh màu tuyến
+            LineBar(legs: j.legs),
+
+            // Cảnh báo khẩn (luôn hiện ngay, không ẩn)
             if (cancelled) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: Spacing.md),
               AlertPanel(
                 plain: true,
                 severe: true,
@@ -103,25 +143,38 @@ class JourneyCard extends StatelessWidget {
                 onFindAlternative: () => onFindAlternative(null),
               ),
             ] else if (critical != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: Spacing.md),
               TransferWarning(plain: true, transfer: critical, onFindAlternative: () => onFindAlternative(critical)),
             ],
-            const SizedBox(height: 16),
+
+            // Tầng 2 (Xổ ra): Chi tiết từng chặng & cửa lên/xuống tàu
+            if (j.legs.isNotEmpty) ...[
+              const SizedBox(height: Spacing.md),
+              AppleDisclosure(
+                title: transitCount <= 1 ? 'Xem chi tiết chặng & cửa tàu' : 'Xem $transitCount chặng & cửa đổi tàu',
+                subtitle: _disclosureSubtitle(j),
+                icon: Icons.directions_railway_outlined,
+                compact: true,
+                child: LegSummary(journey: j),
+              ),
+            ],
+
+            const SizedBox(height: 14),
             AdaptiveButtonRow(
               children: [
                 FilledButton.icon(
                   onPressed: onDetails,
-                  icon: Icon(Icons.list_alt, size: iconSize(context, 24)),
+                  icon: Icon(Icons.list_alt, size: iconSize(context, 22)),
                   label: const Text('Chi tiết'),
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.surface,
+                    backgroundColor: AppColors.surfaceLow,
                     foregroundColor: AppColors.ink,
-                    side: const BorderSide(color: AppColors.outline, width: 1),
+                    side: const BorderSide(color: AppColors.divider, width: 1),
                   ),
                   onPressed: onOtherTrains,
-                  icon: Icon(Icons.update, size: iconSize(context, 24)),
+                  icon: Icon(Icons.update, size: iconSize(context, 22)),
                   label: const Text('Tìm chuyến khác'),
                 ),
               ],
@@ -150,10 +203,10 @@ class JourneyCard extends StatelessWidget {
   };
 
   Widget _delayLine(BuildContext context, String label, TimePoint p) => Padding(
-    padding: const EdgeInsets.only(top: 6),
+    padding: const EdgeInsets.only(top: 4),
     child: Text(
       '$label: ${delayDetailText(p)}',
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -176,26 +229,4 @@ class _Time extends StatelessWidget {
       ),
     );
   }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: iconSize(context, 24), color: AppColors.inkMuted),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
-      ],
-    ),
-  );
 }

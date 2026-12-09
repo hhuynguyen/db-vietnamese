@@ -38,8 +38,8 @@ class AboutScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.outline, width: 1),
+                borderRadius: BorderRadius.circular(Radii.card),
+                border: Border.all(color: AppColors.divider, width: 0.8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +50,10 @@ class AboutScreen extends StatelessWidget {
                         width: 56,
                         height: 56,
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         child: const Image(
                           image: AssetImage('assets/brand/logo_mark.png'),
                           color: AppColors.onPrimary,
@@ -195,8 +198,11 @@ class _Section extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: highlight ? AppColors.warnSoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: highlight ? AppColors.warnBorder : AppColors.outline, width: 1),
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(
+          color: highlight ? AppColors.warnBorder.withValues(alpha: 0.35) : AppColors.divider,
+          width: 0.8,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

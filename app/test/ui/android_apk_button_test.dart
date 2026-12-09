@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tau_duc/core/app_info.dart';
 import 'package:tau_duc/ui/theme/app_theme.dart';
 import 'package:tau_duc/ui/widgets/android_apk_button.dart';
+import 'package:tau_duc/ui/widgets/app_header.dart';
+
+import '../support/fakes.dart';
 
 void main() {
   testWidgets('mặc định không hiển thị trên app điện thoại (non-web)', (tester) async {
@@ -46,6 +49,25 @@ void main() {
     await tester.tap(btn);
     await tester.pumpAndSettle();
     expect(launchedUri, Uri.parse(AppInfo.androidApkUrl));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hiển thị mục tải app Android (.apk) bên trong Menu khi bật showApkDownload', (tester) async {
+    final settings = await makeSettings();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: AppHeader(settings: settings, onInfo: () {}, showApkDownload: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tải app Android (.apk)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -25,3 +25,9 @@ app/test/visual/failures/
 
 # IDE
 .idea/
+
+# graphify knowledge graph (tạo lại bằng /graphify)
+graphify-out/
+
+# Cloudflare Wrangler
+.wrangler/

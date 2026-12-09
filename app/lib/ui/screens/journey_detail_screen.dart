@@ -9,6 +9,7 @@ import '../navigation.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/info_boxes.dart';
+import '../widgets/journey_charts.dart';
 import '../widgets/leg_timeline.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/sub_app_bar.dart';
@@ -27,6 +28,7 @@ class JourneyDetailScreen extends StatefulWidget {
     required this.nav,
     this.now,
     this.gleisService,
+    this.onJourneyUpdated,
   });
 
   final Journey journey;
@@ -35,6 +37,7 @@ class JourneyDetailScreen extends StatefulWidget {
   final AppNavigator nav;
   final DateTime? now;
   final DbGleisService? gleisService;
+  final void Function(Journey updated)? onJourneyUpdated;
 
   @override
   State<JourneyDetailScreen> createState() => _JourneyDetailScreenState();
@@ -55,6 +58,7 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
     final updated = await svc.enrichJourney(_journey, onlyMissing: false);
     if (!mounted || identical(updated, _journey)) return;
     setState(() => _journey = updated);
+    widget.onJourneyUpdated?.call(updated);
   }
 
   @override
@@ -70,9 +74,13 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
     final rows = <Widget>[];
     var transferIndex = 0;
     var transitSeen = 0;
-    for (final leg in j.legs) {
+    for (var i = 0; i < j.legs.length; i++) {
+      final leg = j.legs[i];
       if (leg.isWalk) {
-        if (leg.durationMin > 0) rows.add(WalkRow(leg: leg));
+        final isEdge = i == 0 || i == j.legs.length - 1;
+        if (isEdge ? isRealWalkingLeg(leg) : leg.durationMin > 0) {
+          rows.add(WalkRow(leg: leg));
+        }
         continue;
       }
       if (transitSeen > 0 && transferIndex < j.transfers.length) {
@@ -95,10 +103,6 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
             Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: const BorderSide(color: AppColors.outline, width: 1),
-              ),
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -126,9 +130,11 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     LineBar(legs: j.legs),
+                    const SizedBox(height: 14),
+                    JourneyBreakdownChart(journey: j),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1, thickness: 0.8, color: AppColors.divider),
                     const SizedBox(height: 12),
-                    const Divider(height: 1, thickness: 1, color: AppColors.divider),
-                    const SizedBox(height: 10),
                     Text.rich(
                       TextSpan(
                         children: [
@@ -185,10 +191,6 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
             ),
             const SizedBox(height: 12),
             Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: const BorderSide(color: AppColors.outline, width: 1),
-              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 16, 14, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
@@ -218,18 +220,25 @@ class TransferRow extends StatelessWidget {
       bottomColor: AppColors.outline,
       content: tr.needsAttention
           ? TransferWarning(transfer: tr, onFindAlternative: onFindAlternative)
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.transfer_within_a_station, size: iconSize(context, 26), color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Đổi tàu (Umstieg) – có ${tr.minutes} phút',
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.transfer_within_a_station, size: iconSize(context, 24), color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Đổi tàu (Umstieg) – có ${tr.minutes} phút',
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 6),
+                TransferSafetyBar(transfer: tr),
               ],
             ),
     );

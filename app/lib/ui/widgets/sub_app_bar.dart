@@ -10,7 +10,7 @@ class SubAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
 
   @override
-  Size get preferredSize => const Size.fromHeight(72);
+  Size get preferredSize => const Size.fromHeight(64);
 
   @override
   Widget build(BuildContext context) {
@@ -22,11 +22,11 @@ class SubAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.25,
           child: Container(
-            height: 72,
+            height: 64,
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.divider, width: 1.5)),
+              border: Border(bottom: BorderSide(color: AppColors.divider, width: 0.8)),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
                 Tooltip(
@@ -36,26 +36,22 @@ class SubAppBar extends StatelessWidget implements PreferredSizeWidget {
                     label: 'Quay lại',
                     excludeSemantics: true,
                     child: Material(
-                      color: AppColors.surfaceLow,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        side: const BorderSide(color: AppColors.outline, width: 1),
-                      ),
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(Radii.control),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(Radii.control),
                         onTap: () => Navigator.of(context).pop(),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: Touch.min),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.arrow_back, size: 22, color: AppColors.ink),
-                                const SizedBox(width: 4),
+                                const Icon(Icons.chevron_left, size: 28, color: AppColors.primary),
                                 Text(
                                   'Quay lại',
-                                  style: t.labelMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+                                  style: t.labelLarge?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600),
                                 ),
                               ],
                             ),
@@ -65,7 +61,7 @@ class SubAppBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Semantics(
                     header: true,

@@ -42,8 +42,9 @@ class DbGleisService {
   DbGleisService({
     http.Client? client,
     String? baseUrl,
-    this.timeout = const Duration(milliseconds: 3500),
+    this.timeout = const Duration(milliseconds: 6000),
     this.cacheTtl = const Duration(seconds: 60),
+    this.maxConcurrent = 4,
     DateTime Function()? now,
   }) : _client = client ?? http.Client(),
        _baseUrl = _normalizeBaseUrl(baseUrl ?? defaultGleisProxyUrl),
@@ -53,10 +54,31 @@ class DbGleisService {
   final String _baseUrl;
   final Duration timeout;
   final Duration cacheTtl;
+  final int maxConcurrent;
   final DateTime Function() _now;
 
   final Map<String, GleisInfo> _cache = {};
   final Map<String, DateTime> _cacheExpiry = {};
+  final Map<String, Future<GleisInfo?>> _inFlight = {};
+  int _activeRequests = 0;
+  final List<Completer<void>> _slotWaiters = [];
+
+  Future<T> _withSlot<T>(Future<T> Function() action) async {
+    while (_activeRequests >= maxConcurrent) {
+      final waiter = Completer<void>();
+      _slotWaiters.add(waiter);
+      await waiter.future;
+    }
+    _activeRequests++;
+    try {
+      return await action();
+    } finally {
+      _activeRequests--;
+      if (_slotWaiters.isNotEmpty) {
+        _slotWaiters.removeAt(0).complete();
+      }
+    }
+  }
 
   static String _normalizeBaseUrl(String raw) {
     var b = raw.trim();
@@ -307,7 +329,7 @@ class DbGleisService {
   }
 
   /// Lấy thông tin đường ray cho ga [evaNumber] (hoặc [stationName], tọa độ, IFOPT) và chuyến tàu [trainName].
-  /// Trả về `null` nếu thiếu tham số, quá thời gian (3.5s) hoặc có lỗi.
+  /// Trả về `null` nếu thiếu tham số, quá thời gian hoặc có lỗi.
   Future<GleisInfo?> fetchGleis({
     required String evaNumber,
     required String trainName,
@@ -347,26 +369,51 @@ class DbGleisService {
     _cache.remove(key);
     _cacheExpiry.remove(key);
 
-    try {
-      final params = <String>[
-        'eva=${Uri.encodeQueryComponent(eva)}',
-        'train=${Uri.encodeComponent(train)}',
-        if (station.isNotEmpty) 'station=${Uri.encodeComponent(station)}',
-        if (timeKey != null) 'time=${Uri.encodeComponent(timeKey)}',
-      ];
-      final uri = Uri.parse('$_baseUrl/api/gleis?${params.join('&')}');
-      final res = await _client.get(uri, headers: const {'Accept': 'application/json'}).timeout(timeout);
-      if (res.statusCode != 200) return null;
-      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
-      if (decoded is! Map<String, dynamic>) return null;
-      final info = GleisInfo.fromJson(decoded);
-      if (info.effectiveGleis == null) return null;
-      _cache[key] = info;
-      _cacheExpiry[key] = _now().add(cacheTtl);
-      return info;
-    } catch (_) {
-      return null;
-    }
+    final pending = _inFlight[key];
+    if (pending != null) return pending;
+
+    final future = _fetchWithSlot(
+      key: key,
+      eva: eva,
+      train: train,
+      station: station,
+      timeKey: timeKey,
+    ).whenComplete(() {
+      _inFlight.remove(key);
+    });
+    _inFlight[key] = future;
+    return future;
+  }
+
+  Future<GleisInfo?> _fetchWithSlot({
+    required String key,
+    required String eva,
+    required String train,
+    required String station,
+    required String? timeKey,
+  }) {
+    return _withSlot(() async {
+      try {
+        final params = <String>[
+          'eva=${Uri.encodeQueryComponent(eva)}',
+          'train=${Uri.encodeComponent(train)}',
+          if (station.isNotEmpty) 'station=${Uri.encodeComponent(station)}',
+          if (timeKey != null) 'time=${Uri.encodeComponent(timeKey)}',
+        ];
+        final uri = Uri.parse('$_baseUrl/api/gleis?${params.join('&')}');
+        final res = await _client.get(uri, headers: const {'Accept': 'application/json'}).timeout(timeout);
+        if (res.statusCode != 200) return null;
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        if (decoded is! Map<String, dynamic>) return null;
+        final info = GleisInfo.fromJson(decoded);
+        if (info.effectiveGleis == null) return null;
+        _cache[key] = info;
+        _cacheExpiry[key] = _now().add(cacheTtl);
+        return info;
+      } catch (_) {
+        return null;
+      }
+    });
   }
 
   /// Bổ sung thông tin đường ray cho các chặng tàu hỏa còn thiếu `track` (hoặc tất cả nếu [onlyMissing] = false).
@@ -376,7 +423,7 @@ class DbGleisService {
     for (var i = 0; i < journey.legs.length; i++) {
       final leg = journey.legs[i];
       if (leg.isWalk || leg.isSev || leg.mode == 'BUS' || leg.mode == 'COACH') continue;
-      if (onlyMissing && (leg.from.track?.isNotEmpty ?? false)) continue;
+      if (onlyMissing && (leg.from.track?.trim().isNotEmpty ?? false)) continue;
       final eva = leg.fromStationEva ?? '';
       final station = leg.from.name.trim();
       final train = leg.lineName;

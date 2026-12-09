@@ -22,9 +22,7 @@ class LegSummary extends StatelessWidget {
     for (var i = 0; i < legs.length; i++) {
       final leg = legs[i];
       if (leg.isWalk) {
-        // Đi bộ khi đổi tàu đã có trong cảnh báo/Chi tiết; chỉ hiện đoạn đầu và cuối khi khác ga.
-        final edge = i == 0 || i == legs.length - 1;
-        if (edge && !isSameStationWalk(leg) && leg.durationMin > 0) rows.add(_WalkRow(leg: leg));
+        if (isRealWalkingLeg(leg)) rows.add(_WalkRow(leg: leg));
       } else {
         rows.add(_TransitBlock(leg: leg));
       }
@@ -67,7 +65,7 @@ class _TransitBlock extends StatelessWidget {
             // Vạch màu tuyến bên trái, giống đường tàu trong màn Chi tiết.
             Container(
               width: 5,
-              decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(1)),
+              decoration: BoxDecoration(color: style.railColor, borderRadius: BorderRadius.circular(1)),
             ),
             const SizedBox(width: 12),
             Expanded(

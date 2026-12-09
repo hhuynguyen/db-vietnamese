@@ -27,10 +27,23 @@ class AppNavigator {
   final bool excludeFlixBus;
   final DbGleisService? gleisService;
 
-  void openDetails(BuildContext context, Journey j, {required Station from, required Station to}) {
+  void openDetails(
+    BuildContext context,
+    Journey j, {
+    required Station from,
+    required Station to,
+    void Function(Journey updated)? onJourneyUpdated,
+  }) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => JourneyDetailScreen(journey: j, from: from, to: to, nav: this, gleisService: gleisService),
+        builder: (_) => JourneyDetailScreen(
+          journey: j,
+          from: from,
+          to: to,
+          nav: this,
+          gleisService: gleisService,
+          onJourneyUpdated: onJourneyUpdated,
+        ),
       ),
     );
   }

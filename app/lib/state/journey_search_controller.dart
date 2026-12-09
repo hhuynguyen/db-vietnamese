@@ -247,24 +247,25 @@ class JourneySearchController extends ChangeNotifier {
     }
   }
 
+  void applyUpdatedJourney(Journey updated) {
+    final idx = journeys.indexWhere((j) => j.id == updated.id);
+    if (idx == -1 || identical(journeys[idx], updated)) return;
+    journeys = [...journeys]..[idx] = updated;
+    notifyListeners();
+  }
+
   Future<void> _enrichJourneys(int gen) async {
     final svc = gleisService;
     if (svc == null || journeys.isEmpty) return;
-    final snapshot = journeys;
-    final enriched = await Future.wait([
-      for (final j in snapshot) svc.enrichJourney(j, onlyMissing: true),
-    ]);
-    if (_disposed || gen != _generation) return;
-    var anyUpdated = false;
-    for (var i = 0; i < snapshot.length; i++) {
-      if (!identical(enriched[i], snapshot[i])) {
-        anyUpdated = true;
-        break;
+    final snapshot = List<Journey>.of(journeys);
+    for (final original in snapshot) {
+      if (_disposed || gen != _generation) return;
+      final updated = await svc.enrichJourney(original, onlyMissing: true);
+      if (_disposed || gen != _generation) return;
+      if (!identical(updated, original)) {
+        applyUpdatedJourney(updated);
       }
     }
-    if (!anyUpdated) return;
-    journeys = enriched;
-    notifyListeners();
   }
 }
 
@@ -296,6 +297,7 @@ class AlternativesController extends ChangeNotifier {
   final DbGleisService? gleisService;
 
   bool _disposed = false;
+  int _generation = 0;
   bool loading = false;
   String? error;
   JourneyResult? result;
@@ -316,6 +318,7 @@ class AlternativesController extends ChangeNotifier {
       .toList();
 
   Future<void> load() async {
+    final gen = ++_generation;
     loading = true;
     error = null;
     notifyListeners();
@@ -331,7 +334,7 @@ class AlternativesController extends ChangeNotifier {
       if (journeys.isEmpty) {
         error = 'Chưa tìm thấy lộ trình thay thế. Vui lòng hỏi nhân viên tại ga (DB Information).';
       } else {
-        unawaited(_enrichAlternatives());
+        unawaited(_enrichAlternatives(gen));
       }
     } on AppException catch (e) {
       error = e.message;
@@ -343,25 +346,13 @@ class AlternativesController extends ChangeNotifier {
     }
   }
 
-  Future<void> _enrichAlternatives() async {
-    final svc = gleisService;
+  void applyUpdatedJourney(Journey updated) {
     final res = result;
-    if (svc == null || res == null || res.journeys.isEmpty) return;
-    final snapshot = res.journeys;
-    final enriched = await Future.wait([
-      for (final j in snapshot) svc.enrichJourney(j, onlyMissing: true),
-    ]);
-    if (_disposed || !identical(result, res)) return;
-    var anyUpdated = false;
-    for (var i = 0; i < snapshot.length; i++) {
-      if (!identical(enriched[i], snapshot[i])) {
-        anyUpdated = true;
-        break;
-      }
-    }
-    if (!anyUpdated) return;
+    if (res == null) return;
+    final idx = res.journeys.indexWhere((j) => j.id == updated.id);
+    if (idx == -1 || identical(res.journeys[idx], updated)) return;
     result = JourneyResult(
-      journeys: enriched,
+      journeys: [...res.journeys]..[idx] = updated,
       sourceText: res.sourceText,
       disclaimer: res.disclaimer,
       fetchedAt: res.fetchedAt,
@@ -369,5 +360,20 @@ class AlternativesController extends ChangeNotifier {
       earlierCursor: res.earlierCursor,
     );
     notifyListeners();
+  }
+
+  Future<void> _enrichAlternatives(int gen) async {
+    final svc = gleisService;
+    final res = result;
+    if (svc == null || res == null || res.journeys.isEmpty) return;
+    final snapshot = List<Journey>.of(res.journeys);
+    for (final original in snapshot) {
+      if (_disposed || gen != _generation) return;
+      final updated = await svc.enrichJourney(original, onlyMissing: true);
+      if (_disposed || gen != _generation) return;
+      if (!identical(updated, original)) {
+        applyUpdatedJourney(updated);
+      }
+    }
   }
 }

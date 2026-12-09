@@ -1,47 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/journey.dart';
-import 'app_colors.dart';
 
-/// Màu và biểu tượng của một tuyến (S1, RE1, ICE…) để vẽ nhãn tuyến và đường nối trên dòng thời gian.
+/// Màu và biểu tượng đồng bộ theo loại phương tiện (ICE/IC, RE/RB/HLB, S-Bahn, U-Bahn, Bus, SEV)
+/// để vẽ nhãn tuyến và đường nối trên dòng thời gian.
 class LineStyle {
-  const LineStyle({required this.background, required this.foreground, required this.icon});
+  const LineStyle({
+    required this.background,
+    required this.foreground,
+    required this.icon,
+    this.border,
+  });
+
   final Color background;
   final Color foreground;
   final IconData icon;
+  final Color? border;
+
+  /// Màu đường nối dọc trên timeline (dùng màu viền nếu nền bạc sáng để nổi rõ trên nền trắng).
+  Color get railColor => border ?? background;
 }
 
-double contrastRatio(Color a, Color b) {
-  final la = a.computeLuminance(), lb = b.computeLuminance();
-  final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-Color? _parse(String? hex) {
-  if (hex == null || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(hex)) return null;
-  return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
-}
-
-/// Làm tối dần đến khi màu nổi rõ trên nền trắng (≥ 3:1), để đường nối và nhãn tuyến luôn nhìn thấy.
-Color _ensureVisible(Color c) {
-  var hsl = HSLColor.fromColor(c);
-  while (contrastRatio(hsl.toColor(), AppColors.surface) < 3 && hsl.lightness > 0.05) {
-    hsl = hsl.withLightness((hsl.lightness - 0.04).clamp(0.0, 1.0));
-  }
-  return hsl.toColor();
-}
-
-/// Màu mặc định theo loại phương tiện khi hãng vận tải không cung cấp màu tuyến.
-Color _modeColor(String mode) => switch (mode) {
-  'HIGHSPEED_RAIL' || 'LONG_DISTANCE' || 'NIGHT_RAIL' => const Color(0xFF8C1813),
-  'REGIONAL_RAIL' || 'REGIONAL_FAST_RAIL' || 'RAIL' => const Color(0xFF4B5563),
-  'SUBURBAN' => const Color(0xFF2F6B2F),
-  'SUBWAY' || 'METRO' => const Color(0xFF1F4E9E),
-  'TRAM' => const Color(0xFF9B1C47),
-  'BUS' || 'COACH' => const Color(0xFF6B2C91),
-  'FERRY' => const Color(0xFF0E5A73),
-  _ => AppColors.primary,
-};
+final _sevLinePattern = RegExp(r'^(SEV\b|Bus\s+(?:RE|RB)(?:\b|\d)|Schienenersatzverkehr\b)', caseSensitive: false);
+final _sBahnLinePattern = RegExp(r'^S\s*\d+\b', caseSensitive: false);
+final _uBahnLinePattern = RegExp(r'^U(?:\s*\d+)?$', caseSensitive: false);
 
 IconData modeIcon(String mode) => switch (mode) {
   'SUBWAY' || 'METRO' => Icons.directions_subway,
@@ -52,15 +34,78 @@ IconData modeIcon(String mode) => switch (mode) {
   _ => Icons.train,
 };
 
+/// Quy định bảng màu cố định theo từng loại phương tiện, bỏ qua màu ngẫu nhiên từ hãng.
 LineStyle lineStyleFor(Leg leg) {
-  final bg = _ensureVisible(_parse(leg.color) ?? _modeColor(leg.mode));
-  // Chữ trên nhãn: dùng màu của hãng nếu đủ tương phản (≥ 4,5:1), không thì chọn trắng hoặc đen.
-  final given = _parse(leg.textColor);
-  final Color fg;
-  if (given != null && contrastRatio(given, bg) >= 4.5) {
-    fg = given;
-  } else {
-    fg = contrastRatio(Colors.white, bg) >= contrastRatio(AppColors.ink, bg) ? Colors.white : AppColors.ink;
+  final line = leg.displayLine.trim();
+
+  // 1. Bus thay thế tàu (SEV)
+  if (leg.isSev || _sevLinePattern.hasMatch(line)) {
+    return const LineStyle(
+      background: Color(0xFF9C1458),
+      foreground: Colors.white,
+      icon: Icons.directions_bus,
+    );
   }
-  return LineStyle(background: bg, foreground: fg, icon: modeIcon(leg.mode));
+
+  // 2. Tàu đường dài / tốc độ cao (ICE, IC, EC, ECE, TGV...)
+  if (leg.isFastTrain) {
+    return const LineStyle(
+      background: Color(0xFF2C353D),
+      foreground: Colors.white,
+      icon: Icons.train,
+    );
+  }
+
+  // 3. Tàu S-Bahn (S1, S2...)
+  if (leg.mode == 'SUBURBAN' || _sBahnLinePattern.hasMatch(line)) {
+    return const LineStyle(
+      background: Color(0xFF3B7A33),
+      foreground: Colors.white,
+      icon: Icons.train,
+    );
+  }
+
+  // 4. Tàu điện ngầm / U-Bahn (U, U1...)
+  if (leg.mode == 'SUBWAY' || leg.mode == 'METRO' || _uBahnLinePattern.hasMatch(line)) {
+    return const LineStyle(
+      background: Color(0xFF124BB8),
+      foreground: Colors.white,
+      icon: Icons.directions_subway,
+    );
+  }
+
+  // 5. Bus thường (không phải SEV)
+  if (leg.mode == 'BUS' || leg.mode == 'COACH') {
+    return const LineStyle(
+      background: Color(0xFF7E4396),
+      foreground: Colors.white,
+      icon: Icons.directions_bus,
+    );
+  }
+
+  // 6. Tram
+  if (leg.mode == 'TRAM') {
+    return const LineStyle(
+      background: Color(0xFF9B1C47),
+      foreground: Colors.white,
+      icon: Icons.tram,
+    );
+  }
+
+  // 7. Phà (Ferry)
+  if (leg.mode == 'FERRY') {
+    return const LineStyle(
+      background: Color(0xFF0E5A73),
+      foreground: Colors.white,
+      icon: Icons.directions_boat,
+    );
+  }
+
+  // 8. Tàu khu vực (RE, RB, HLB, IRE, MEX, FEX...)
+  return const LineStyle(
+    background: Color(0xFFB4B9C0),
+    foreground: Color(0xFF111827),
+    border: Color(0xFF9CA3AF),
+    icon: Icons.train,
+  );
 }

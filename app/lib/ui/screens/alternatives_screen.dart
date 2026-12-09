@@ -43,8 +43,8 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.warnSoft,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.warnBorder, width: 1),
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  border: Border.all(color: AppColors.warnBorder.withValues(alpha: 0.35), width: 1),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,7 +120,13 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
                 for (final j in c.journeys) ...[
                   JourneyCard(
                     journey: j,
-                    onDetails: () => widget.nav.openDetails(context, j, from: req.from, to: req.to),
+                    onDetails: () => widget.nav.openDetails(
+                      context,
+                      j,
+                      from: req.from,
+                      to: req.to,
+                      onJourneyUpdated: c.applyUpdatedJourney,
+                    ),
                     onOtherTrains: () => widget.nav.openOtherTrains(context, j, from: req.from, to: req.to),
                     onFindAlternative: (tr) => widget.nav.openAlternative(context, j, tr, from: req.from, to: req.to),
                   ),

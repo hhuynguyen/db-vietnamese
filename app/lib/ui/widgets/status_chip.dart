@@ -42,36 +42,40 @@ class StatusChip extends StatelessWidget {
       ChipTone.neutral => Icons.schedule,
     };
     if (plain) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon ?? defaultIcon, color: fg, size: iconSize(context, 22)),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: fg, fontWeight: FontWeight.w800),
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: solid ? fg : bg,
+          borderRadius: BorderRadius.circular(Radii.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon ?? defaultIcon, color: textColor, size: iconSize(context, 18)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: textColor, fontWeight: FontWeight.w700),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: solid ? fg : bg,
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: fg, width: 1),
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: solid ? null : Border.all(color: fg.withValues(alpha: 0.35), width: 0.8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon ?? defaultIcon, color: textColor, size: iconSize(context, 22)),
-          const SizedBox(width: 8),
+          Icon(icon ?? defaultIcon, color: textColor, size: iconSize(context, 20)),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               text,
@@ -92,16 +96,15 @@ class JourneyDateBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: AppColors.primary, width: 1),
+        borderRadius: BorderRadius.circular(Radii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.calendar_today, size: iconSize(context, 16), color: AppColors.primary),
+          Icon(Icons.calendar_today, size: iconSize(context, 15), color: AppColors.primary),
           const SizedBox(width: 6),
           Flexible(
             child: Text(

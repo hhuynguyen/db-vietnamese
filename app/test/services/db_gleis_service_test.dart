@@ -4,9 +4,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:tau_duc/data/repositories/journey_repository.dart';
 import 'package:tau_duc/domain/models/journey.dart';
+import 'package:tau_duc/domain/models/station.dart';
+import 'package:tau_duc/domain/models/transit_group.dart';
 import 'package:tau_duc/models/gleis_info.dart';
 import 'package:tau_duc/services/db_gleis_service.dart';
+import 'package:tau_duc/state/journey_search_controller.dart';
 
 void main() {
   test('GleisInfo.fromJson đọc đúng số ray, đổi ray và số phút trễ', () {
@@ -224,4 +228,174 @@ void main() {
 
     expect(sentEvas, ['8010403', '8006692']);
   });
+
+  test('gộp các request fetchGleis trùng (eva, train, giờ) đang chạy thành 1 HTTP request', () async {
+    var calls = 0;
+    final gate = Completer<void>();
+    final svc = DbGleisService(
+      baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
+      client: MockClient((_) async {
+        calls++;
+        await gate.future;
+        return http.Response(jsonEncode({'plannedGleis': '6', 'actualGleis': '6', 'isChanged': false}), 200);
+      }),
+    );
+
+    final f1 = svc.fetchGleis(
+      evaNumber: '8000261',
+      trainName: 'RE 30',
+      departureTime: DateTime.utc(2026, 12, 9, 8, 15),
+    );
+    final f2 = svc.fetchGleis(
+      evaNumber: '8000261',
+      trainName: 'RE 30',
+      departureTime: DateTime.utc(2026, 12, 9, 8, 15),
+    );
+
+    // Đợi hai Future chạm tới bước gửi HTTP (sau _resolveEva) rồi mở cổng.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    gate.complete();
+
+    final results = await Future.wait([f1, f2]);
+    expect(calls, 1);
+    expect(results[0]?.effectiveGleis, '6');
+    expect(results[1]?.effectiveGleis, '6');
+  });
+
+  test('giới hạn số request HTTP đồng thời theo maxConcurrent và chạy hết toàn bộ', () async {
+    var active = 0;
+    var maxActive = 0;
+    final svc = DbGleisService(
+      baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
+      maxConcurrent: 2,
+      client: MockClient((req) async {
+        active++;
+        if (active > maxActive) maxActive = active;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        active--;
+        final train = req.url.queryParameters['train'] ?? '';
+        return http.Response(
+          jsonEncode({'plannedGleis': train.substring(train.length - 1), 'actualGleis': train.substring(train.length - 1)}),
+          200,
+        );
+      }),
+    );
+
+    final results = await Future.wait([
+      for (var i = 1; i <= 5; i++) svc.fetchGleis(evaNumber: '8000261', trainName: 'RE $i'),
+    ]);
+
+    expect(maxActive, lessThanOrEqualTo(2));
+    expect(maxActive, 2);
+    expect(results.map((e) => e?.effectiveGleis).toList(), ['1', '2', '3', '4', '5']);
+  });
+
+  test('JourneySearchController cập nhật dần từng chuyến và applyUpdatedJourney đồng bộ theo id', () async {
+    const tp = TimePoint(
+      planned: null,
+      actual: null,
+      plannedText: '09:00',
+      actualText: '09:00',
+      delayMin: 0,
+      realtime: false,
+    );
+    Journey makeJourney(String id, String line) => Journey(
+      id: id,
+      departure: tp,
+      arrival: tp,
+      durationMin: 20,
+      transfersCount: 0,
+      status: JourneyStatus.onTime,
+      hasRealtime: false,
+      trackChanged: false,
+      tightTransfer: false,
+      transfers: const [],
+      legs: [
+        Leg(
+          kind: LegKind.transit,
+          mode: 'REGIONAL_RAIL',
+          modeLabel: 'Tàu vùng',
+          durationMin: 20,
+          line: line,
+          from: const StopPoint(name: 'Bochum Hbf', time: tp, stopId: 'de:8000041'),
+          to: const StopPoint(name: 'Essen Hbf', time: tp, stopId: 'de:8000098'),
+        ),
+      ],
+      lines: [line],
+    );
+
+    final gate2 = Completer<void>();
+    final svc = DbGleisService(
+      baseUrl: 'https://bahn-gleis-proxy.nguyenhhuy0703.workers.dev',
+      client: MockClient((req) async {
+        final train = req.url.queryParameters['train'];
+        if (train == 'RE2') {
+          await gate2.future;
+          return http.Response(jsonEncode({'plannedGleis': '8', 'actualGleis': '8'}), 200);
+        }
+        return http.Response(jsonEncode({'plannedGleis': '3', 'actualGleis': '3'}), 200);
+      }),
+    );
+
+    final controller = JourneySearchController(
+      _StubJourneyRepo([makeJourney('j1', 'RE1'), makeJourney('j2', 'RE2')]),
+      gleisService: svc,
+    )
+      ..from = const Station(name: 'Bochum Hbf', id: '8000041')
+      ..to = const Station(name: 'Essen Hbf', id: '8000098');
+
+    final snapshots = <List<String?>>[];
+    controller.addListener(() {
+      if (controller.journeys.isNotEmpty) {
+        snapshots.add([for (final j in controller.journeys) j.legs.single.from.track]);
+      }
+    });
+
+    await controller.search();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(controller.journeys[0].legs.single.from.track, '3');
+    expect(controller.journeys[1].legs.single.from.track, isNull);
+
+    gate2.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(controller.journeys[1].legs.single.from.track, '8');
+    expect(snapshots.any((s) => s[0] == '3' && s[1] == null), isTrue);
+
+    final manuallyUpdated = makeJourney('j1', 'RE1').copyWith(
+      legs: [
+        controller.journeys[0].legs.single.copyWith(
+          from: controller.journeys[0].legs.single.from.copyWithTrack(track: '9', plannedTrack: '3', trackChanged: true),
+        ),
+      ],
+      trackChanged: true,
+    );
+    controller.applyUpdatedJourney(manuallyUpdated);
+    expect(controller.journeys[0].legs.single.from.track, '9');
+    expect(controller.journeys[0].trackChanged, isTrue);
+  });
+}
+
+class _StubJourneyRepo implements JourneyRepository {
+  _StubJourneyRepo(this._journeys);
+  final List<Journey> _journeys;
+
+  @override
+  Future<List<Station>> searchStations(String query) async => const [];
+
+  @override
+  Future<JourneyResult> findJourneys({
+    required Station from,
+    required Station to,
+    DateTime? time,
+    String? cursor,
+    Set<TransitGroup> modes = const {},
+    bool excludeFlixBus = false,
+  }) async {
+    return JourneyResult(
+      journeys: _journeys,
+      sourceText: 'test',
+      disclaimer: 'test',
+      fetchedAt: DateTime.utc(2026, 12, 9, 9, 0),
+    );
+  }
 }

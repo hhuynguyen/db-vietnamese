@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'disclosure_section.dart';
 
-/// Nguồn dữ liệu + lời miễn trừ trách nhiệm, hiển thị cuối mỗi danh sách kết quả.
+/// Nguồn dữ liệu + lời miễn trừ trách nhiệm, ẩn gọn trong mục xổ ra ở cuối danh sách kết quả.
 class SourceFooter extends StatelessWidget {
   const SourceFooter({super.key, this.sourceText, this.disclaimer});
   final String? sourceText;
@@ -18,23 +19,22 @@ class SourceFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted);
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.inkMuted);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.info_outline, color: AppColors.inkMuted, size: 24),
-              const SizedBox(width: 10),
-              Expanded(child: Text(disclaimer?.isNotEmpty == true ? disclaimer! : defaultDisclaimer, style: style)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(sourceText ?? defaultSource, style: style),
-        ],
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: AppleDisclosure(
+        title: 'Nguồn dữ liệu & Lưu ý miễn trừ',
+        icon: Icons.info_outline,
+        compact: true,
+        surfaceColor: AppColors.surface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(disclaimer?.isNotEmpty == true ? disclaimer! : defaultDisclaimer, style: style),
+            const SizedBox(height: 8),
+            Text(sourceText ?? defaultSource, style: style),
+          ],
+        ),
       ),
     );
   }
@@ -66,8 +66,8 @@ class MessageBox extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.dangerSoft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.danger, width: 2),
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: AppColors.danger.withValues(alpha: 0.4), width: 1.2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,7 +75,7 @@ class MessageBox extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: AppColors.danger, size: 30),
+                Icon(icon, color: AppColors.danger, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -91,11 +91,11 @@ class MessageBox extends StatelessWidget {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger, width: 2),
+                  side: const BorderSide(color: AppColors.danger, width: 1.5),
                   backgroundColor: AppColors.surface,
                 ),
                 onPressed: onRetry,
-                icon: Icon(actionIcon, size: iconSize(context, 26)),
+                icon: Icon(actionIcon, size: iconSize(context, 24)),
                 label: Text(actionLabel),
               ),
             ],

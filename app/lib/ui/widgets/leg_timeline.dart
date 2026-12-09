@@ -24,7 +24,7 @@ class _LegTimelineState extends State<LegTimeline> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final leg = widget.leg;
-    final color = lineStyleFor(leg).background;
+    final color = lineStyleFor(leg).railColor;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,29 +63,39 @@ class _LegTimelineState extends State<LegTimeline> {
               ],
               for (final a in leg.alerts) ...[const SizedBox(height: 10), _AlertText(text: a)],
               if (leg.stops.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Touch.min),
-                    backgroundColor: AppColors.surfaceLow,
-                    foregroundColor: AppColors.ink,
-                    side: const BorderSide(color: AppColors.outline, width: 1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  onPressed: () => setState(() => _showStops = !_showStops),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa',
-                          style: t.labelMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+                const SizedBox(height: 10),
+                Semantics(
+                  button: true,
+                  expanded: _showStops,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(Touch.min),
+                      backgroundColor: AppColors.surfaceLow,
+                      foregroundColor: AppColors.ink,
+                      side: const BorderSide(color: AppColors.divider, width: 0.8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    ),
+                    onPressed: () => setState(() => _showStops = !_showStops),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _showStops ? 'Ẩn các trạm dừng' : 'Xem ${leg.stops.length} trạm dừng ở giữa',
+                            style: t.labelMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(_showStops ? Icons.expand_less : Icons.expand_more, size: 22, color: AppColors.ink),
-                    ],
+                        const SizedBox(width: 8),
+                        AnimatedRotation(
+                          turns: _showStops ? 0.5 : 0.0,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          child: const Icon(Icons.expand_more, size: 22, color: AppColors.inkMuted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

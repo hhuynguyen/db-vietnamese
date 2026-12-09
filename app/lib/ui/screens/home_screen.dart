@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/repositories/journey_repository.dart';
@@ -7,9 +6,10 @@ import '../../state/journey_search_controller.dart';
 import '../../state/settings_controller.dart';
 import '../navigation.dart';
 import '../theme/app_colors.dart';
-import '../widgets/android_apk_button.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/journey_card.dart';
+import '../widgets/journey_charts.dart';
+import '../widgets/liquid_tab_bar.dart';
 import '../widgets/search_panel.dart';
 import 'station_picker_screen.dart';
 
@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final s = _search;
         return ListView(
           key: const Key('search-list'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, FloatingChromeInsets.bottomOf(context)),
           children: [
             SearchPanel(
               search: s,
@@ -157,10 +157,24 @@ class _HomeScreenState extends State<HomeScreen> {
             if (s.journeys.isNotEmpty && s.from != null && s.to != null) ...[
               Semantics(header: true, child: Text('${s.journeys.length} chuyến phù hợp', style: t.titleLarge)),
               const SizedBox(height: 12),
+              if (s.journeys.length >= 2) ...[
+                JourneyComparisonChart(
+                  journeys: s.journeys,
+                  onSelectJourney: (j) => _nav.openDetails(
+                    context,
+                    j,
+                    from: s.from!,
+                    to: s.to!,
+                    onJourneyUpdated: s.applyUpdatedJourney,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               for (final j in s.journeys) ...[
                 JourneyCard(
                   journey: j,
-                  onDetails: () => _nav.openDetails(context, j, from: s.from!, to: s.to!),
+                  onDetails: () =>
+                      _nav.openDetails(context, j, from: s.from!, to: s.to!, onJourneyUpdated: s.applyUpdatedJourney),
                   onOtherTrains: () => _nav.openOtherTrains(context, j, from: s.from!, to: s.to!),
                   onFindAlternative: (tr) => _nav.openAlternative(context, j, tr, from: s.from!, to: s.to!),
                 ),
@@ -176,8 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
             ],
             const SizedBox(height: 8),
-            const AndroidApkDownloadButton(),
-            if (kIsWeb) const SizedBox(height: 12),
             SourceFooter(sourceText: s.lastResult?.sourceText, disclaimer: s.lastResult?.disclaimer),
           ],
         );

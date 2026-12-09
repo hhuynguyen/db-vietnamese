@@ -57,6 +57,46 @@ bool isSameStationWalk(Leg leg) {
   return false;
 }
 
+bool _isWalkMode(String mode) {
+  final m = mode.trim().toUpperCase();
+  return m == 'WALK' || m == 'WALKING' || m == 'FOOT';
+}
+
+/// Trả về true chỉ khi chặng này là một bước đi bộ thực sự cần hiển thị
+/// (có thời gian/khoảng cách đi bộ và không phải chỉ đi trong cùng một nhà ga).
+bool isRealWalkingLeg(Leg leg) {
+  if (!leg.isWalk && !_isWalkMode(leg.mode)) return false;
+  if (leg.durationMin <= 0 && (leg.distanceM ?? 0) <= 0) return false;
+  return !isSameStationWalk(leg);
+}
+
+final _sBahnWalkFamilyPattern = RegExp(r'^S\s*\d+\b', caseSensitive: false);
+final _uBahnWalkFamilyPattern = RegExp(r'^U(?:\s*\d+)?$', caseSensitive: false);
+
+/// Nhóm loại hình phương tiện để fallback khi dữ liệu không có leg đi bộ riêng:
+/// chỉ tách biệt tàu đường sắt (`rail`) với `bus` (bao gồm SEV), `subway`, `tram`, `ferry`.
+String transitWalkFamily(Leg leg) {
+  final line = leg.displayLine.trim();
+  if (leg.isSev ||
+      leg.mode == 'BUS' ||
+      leg.mode == 'COACH' ||
+      line.toUpperCase().startsWith('SEV') ||
+      line.toUpperCase().startsWith('BUS RE')) {
+    return 'bus';
+  }
+  if (leg.mode == 'SUBWAY' || leg.mode == 'METRO' || _uBahnWalkFamilyPattern.hasMatch(line)) {
+    return 'subway';
+  }
+  if (leg.mode == 'TRAM') return 'tram';
+  if (leg.mode == 'FERRY') return 'ferry';
+  if (_sBahnWalkFamilyPattern.hasMatch(line) || leg.isFastTrain) return 'rail';
+  return 'rail';
+}
+
+/// Chỉ cân nhắc hiện icon đi bộ fallback khi chuyển giữa hai nhóm phương tiện khác nhau
+/// (ví dụ tàu <-> Bus/SEV/U-Bahn), không hiện giữa các tàu đường sắt thông thường.
+bool needsModeTransferWalk(Leg prev, Leg next) => transitWalkFamily(prev) != transitWalkFamily(next);
+
 String _formatEndpoint(StopPoint p) =>
     hasValidCoordinates(p) ? '${p.lat!.toStringAsFixed(6)},${p.lon!.toStringAsFixed(6)}' : p.name.trim();
 

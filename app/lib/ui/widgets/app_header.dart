@@ -1,31 +1,41 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_info.dart';
 import '../../state/settings_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'android_apk_button.dart';
 import 'font_size_bar.dart';
 
-/// Thanh tiêu đề chung: biểu tượng + tên app, và nút Menu (56x56 dp) chứa Cỡ chữ hiển thị & Thông tin ứng dụng.
+/// Thanh tiêu đề chung: biểu tượng + tên app, và nút Menu (56x56 dp) chứa Cỡ chữ hiển thị,
+/// Thông tin ứng dụng và nút tải APK (khi chạy trên Web).
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, required this.settings, required this.onInfo});
+  const AppHeader({
+    super.key,
+    required this.settings,
+    required this.onInfo,
+    this.showApkDownload = kIsWeb,
+  });
   final SettingsController settings;
   final VoidCallback onInfo;
+  final bool showApkDownload;
 
   void _openMenu(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
       ),
       builder: (ctx) {
         final t = Theme.of(ctx).textTheme;
         return SafeArea(
           child: ListenableBuilder(
             listenable: settings,
-            builder: (ctx, _) => Padding(
+            builder: (ctx, _) => SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -52,6 +62,18 @@ class AppHeader extends StatelessWidget {
                       onInfo();
                     },
                   ),
+                  if (showApkDownload) ...[
+                    const SizedBox(height: 8),
+                    _MenuItem(
+                      icon: Icons.android,
+                      title: 'Tải app Android (.apk)',
+                      subtitle: 'Cài trực tiếp trên điện thoại Android',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        downloadAndroidApk(context);
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -67,7 +89,7 @@ class AppHeader extends StatelessWidget {
       showDragHandle: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
       ),
       builder: (ctx) {
         final t = Theme.of(ctx).textTheme;
@@ -97,19 +119,22 @@ class AppHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: AppColors.glassFillTop,
       child: Container(
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.divider, width: 2)),
+          border: Border(bottom: BorderSide(color: AppColors.divider, width: 0.8)),
         ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(Spacing.lg, 10, Spacing.md, 10),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(Radii.control),
+              ),
               child: const Image(
                 image: AssetImage('assets/brand/logo_mark.png'),
                 color: AppColors.onPrimary,
@@ -136,17 +161,16 @@ class AppHeader extends StatelessWidget {
               message: 'Menu',
               child: Material(
                 color: AppColors.surfaceLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(3),
-                  side: const BorderSide(color: AppColors.outline, width: 1),
+                shape: const CircleBorder(
+                  side: BorderSide(color: AppColors.divider, width: 0.8),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(3),
                   onTap: () => _openMenu(context),
                   child: const SizedBox(
                     width: Touch.primary,
                     height: Touch.primary,
-                    child: Icon(Icons.menu, size: 26, color: AppColors.ink),
+                    child: Icon(Icons.more_horiz, size: 26, color: AppColors.ink),
                   ),
                 ),
               ),
@@ -177,11 +201,12 @@ class _MenuItem extends StatelessWidget {
     return Material(
       color: AppColors.surfaceLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(3),
-        side: const BorderSide(color: AppColors.divider, width: 1),
+        borderRadius: BorderRadius.circular(Radii.control),
+        side: const BorderSide(color: AppColors.divider, width: 0.8),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(Radii.control),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: Touch.primary),
@@ -202,7 +227,7 @@ class _MenuItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, size: 24, color: AppColors.inkMuted),
+                const Icon(Icons.chevron_right, size: 22, color: AppColors.inkMuted),
               ],
             ),
           ),

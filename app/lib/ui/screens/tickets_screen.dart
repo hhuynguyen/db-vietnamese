@@ -13,6 +13,7 @@ import '../../state/tickets_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/info_boxes.dart';
+import '../widgets/liquid_tab_bar.dart';
 import '../widgets/ticket_card.dart';
 import 'add_ticket_screen.dart';
 import 'scan_ticket_screen.dart';
@@ -203,7 +204,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, FloatingChromeInsets.bottomOf(context)),
         children: [
           AddTicketTile(onTap: _addTicket),
           const SizedBox(height: 20),
@@ -240,13 +241,13 @@ class AddTicketTile extends StatelessWidget {
       label: 'Thêm vé mới, từ ảnh chụp hoặc mã QR',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.surfaceLow,
-        shape: const _DashedBorder(color: AppColors.primary, radius: 8),
+        color: AppColors.surface,
+        shape: const _DashedBorder(color: AppColors.primary, radius: Radii.card),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card)),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 96),
+            constraints: const BoxConstraints(minHeight: 92),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -255,7 +256,10 @@ class AddTicketTile extends StatelessWidget {
                   Container(
                     width: 48,
                     height: 48,
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(Radii.control),
+                    ),
                     child: Icon(Icons.add, color: AppColors.onPrimary, size: iconSize(context, 28)),
                   ),
                   const SizedBox(width: 16),

@@ -31,13 +31,13 @@ class DepartureTimeRow extends StatelessWidget {
           ? 'Thời gian đi: Đi bây giờ. Bấm để chọn ngày giờ khác.'
           : 'Thời gian đi: $primaryText. Bấm để đổi ngày giờ.',
       child: Material(
-        color: AppColors.surfaceLow,
+        color: AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(3),
-          side: const BorderSide(color: AppColors.divider, width: 1),
+          borderRadius: BorderRadius.circular(Radii.control),
+          side: const BorderSide(color: AppColors.divider, width: 0.8),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(Radii.control),
           onTap: onLater,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
@@ -160,35 +160,35 @@ class _FilterChip extends StatelessWidget {
       label: semanticLabel,
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.secondary : AppColors.surface,
+        color: selected ? AppColors.primary : AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(Radii.pill),
           side: BorderSide(
-            color: selected ? AppColors.secondary : AppColors.outline,
+            color: selected ? AppColors.primary : AppColors.divider,
             width: 1,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(Radii.pill),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Touch.min),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     selected ? Icons.check : unselectedIcon,
-                    size: iconSize(context, 20),
-                    color: selected ? AppColors.onSecondary : AppColors.ink,
+                    size: iconSize(context, 18),
+                    color: selected ? AppColors.onPrimary : AppColors.ink,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       label,
                       style: t.labelMedium?.copyWith(
-                        color: selected ? AppColors.onSecondary : AppColors.ink,
+                        color: selected ? AppColors.onPrimary : AppColors.ink,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
