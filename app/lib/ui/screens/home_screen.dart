@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/repositories/journey_repository.dart';
@@ -6,6 +7,7 @@ import '../../state/journey_search_controller.dart';
 import '../../state/settings_controller.dart';
 import '../navigation.dart';
 import '../theme/app_colors.dart';
+import '../widgets/android_apk_button.dart';
 import '../widgets/app_header.dart';
 import '../widgets/info_boxes.dart';
 import '../widgets/journey_card.dart';
@@ -181,6 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
             ],
             const SizedBox(height: 8),
+            const AndroidApkDownloadButton(),
+            if (kIsWeb) const SizedBox(height: 12),
             SourceFooter(sourceText: s.lastResult?.sourceText, disclaimer: s.lastResult?.disclaimer),
           ],
         );

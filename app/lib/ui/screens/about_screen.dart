@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/android_apk_button.dart';
 import '../widgets/sub_app_bar.dart';
 
 /// "Thông tin & Nguồn dữ liệu": giới thiệu app, bản quyền dữ liệu, miễn trừ trách nhiệm.
@@ -146,6 +148,10 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (kIsWeb) ...[
+              const AndroidApkDownloadButton(),
+              const SizedBox(height: 12),
+            ],
             Text(
               'Vé lưu trong tab "Vé Của Tôi" chỉ nằm trên điện thoại này.',
               textAlign: TextAlign.center,

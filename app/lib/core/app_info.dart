@@ -9,6 +9,12 @@ abstract final class AppInfo {
     defaultValue: 'https://github.com/hhuynguyen/db-vietnamese',
   );
 
+  /// Link tải trực tiếp file APK Android (đổi khi build: `--dart-define=ANDROID_APK_URL=...`).
+  static const androidApkUrl = String.fromEnvironment(
+    'ANDROID_APK_URL',
+    defaultValue: 'https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/BahnVN-android.apk',
+  );
+
   static const userAgent = 'BahnVN/$version ($sourceUrl)';
 
   static const transitousSourcesUrl = 'https://transitous.org/sources/';
