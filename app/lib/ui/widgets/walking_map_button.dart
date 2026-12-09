@@ -7,9 +7,15 @@ import '../theme/app_theme.dart';
 
 /// Nút lớn "Mở bản đồ đi bộ" (cao tối thiểu 56dp) hoặc thông báo nhẹ khi thiếu dữ liệu điểm đến.
 class WalkingMapButton extends StatelessWidget {
-  const WalkingMapButton({super.key, required this.destination, this.launcher});
+  const WalkingMapButton({
+    super.key,
+    required this.destination,
+    this.origin,
+    this.launcher,
+  });
 
   final StopPoint destination;
+  final StopPoint? origin;
   final MapUrlLauncher? launcher;
 
   @override
@@ -28,7 +34,7 @@ class WalkingMapButton extends StatelessWidget {
       backgroundColor: AppColors.primarySoft,
       foregroundColor: AppColors.primary,
       side: const BorderSide(color: AppColors.primary, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );
     const label = Text('Mở bản đồ đi bộ', textAlign: TextAlign.center);
@@ -36,13 +42,13 @@ class WalkingMapButton extends StatelessWidget {
     if (bigText) {
       return OutlinedButton(
         style: style,
-        onPressed: () => openWalkingMap(context, destination, launcher: launcher),
+        onPressed: () => openWalkingMap(context, destination, origin: origin, launcher: launcher),
         child: label,
       );
     }
     return OutlinedButton.icon(
       style: style,
-      onPressed: () => openWalkingMap(context, destination, launcher: launcher),
+      onPressed: () => openWalkingMap(context, destination, origin: origin, launcher: launcher),
       icon: Icon(Icons.map_outlined, size: iconSize(context, 24)),
       label: label,
     );

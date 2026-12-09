@@ -20,18 +20,48 @@ bool hasValidCoordinates(StopPoint p) {
 
 bool hasValidDestination(StopPoint p) => hasValidCoordinates(p) || p.name.trim().isNotEmpty;
 
+String _normalizeStationName(String s) => s
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'\bhauptbahnhof\b'), 'hbf')
+    .replaceAll(RegExp(r'\s+'), ' ');
+
+/// Trả về true nếu chặng đi bộ chỉ là di chuyển trong cùng một nhà ga (vd: sang cửa khác).
+bool isSameStationWalk(Leg leg) {
+  final toName = leg.to.name.trim();
+  if (toName.isEmpty) return true;
+  if (leg.from.parentId != null &&
+      leg.from.parentId!.isNotEmpty &&
+      leg.from.parentId == leg.to.parentId) {
+    return true;
+  }
+  return _normalizeStationName(leg.from.name) == _normalizeStationName(toName);
+}
+
+/// Trả về true nếu điểm xuất phát của chặng đi bộ là vị trí hiện tại (GPS).
+bool isWalkFromCurrentLocation(Leg leg) =>
+    leg.from.name.trim() == 'Vị trí hiện tại' || (leg.from.stopId == null && leg.from.parentId == null);
+
+String _formatEndpoint(StopPoint p) =>
+    hasValidCoordinates(p) ? '${p.lat!.toStringAsFixed(6)},${p.lon!.toStringAsFixed(6)}' : p.name.trim();
+
 /// Tạo đường dẫn mở ứng dụng bản đồ ngoài ở chế độ đi bộ (ưu tiên tọa độ, fallback sang tên điểm đến).
-Uri? buildWalkingMapUri(StopPoint destination, {TargetPlatform? platform}) {
+/// Nếu [origin] là null (vd đi từ vị trí hiện tại), bản đồ sẽ tự lấy GPS hiện tại làm điểm xuất phát.
+Uri? buildWalkingMapUri(StopPoint destination, {StopPoint? origin, TargetPlatform? platform}) {
   if (!hasValidDestination(destination)) return null;
-  final dest = hasValidCoordinates(destination)
-      ? '${destination.lat!.toStringAsFixed(6)},${destination.lon!.toStringAsFixed(6)}'
-      : destination.name.trim();
+  final dest = _formatEndpoint(destination);
+  final orig = origin != null && hasValidDestination(origin) ? _formatEndpoint(origin) : null;
   final effectivePlatform = platform ?? defaultTargetPlatform;
   if (!kIsWeb && (effectivePlatform == TargetPlatform.iOS || effectivePlatform == TargetPlatform.macOS)) {
-    return Uri.https('maps.apple.com', '/', {'daddr': dest, 'dirflg': 'w'});
+    return Uri.https('maps.apple.com', '/', {
+      'saddr': ?orig,
+      'daddr': dest,
+      'dirflg': 'w',
+    });
   }
   return Uri.https('www.google.com', '/maps/dir/', {
     'api': '1',
+    'origin': ?orig,
     'destination': dest,
     'travelmode': 'walking',
   });
@@ -41,10 +71,11 @@ Uri? buildWalkingMapUri(StopPoint destination, {TargetPlatform? platform}) {
 Future<void> openWalkingMap(
   BuildContext context,
   StopPoint destination, {
+  StopPoint? origin,
   MapUrlLauncher? launcher,
   TargetPlatform? platform,
 }) async {
-  final uri = buildWalkingMapUri(destination, platform: platform);
+  final uri = buildWalkingMapUri(destination, origin: origin, platform: platform);
   if (uri == null) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(missingWalkingDestinationMessage)));

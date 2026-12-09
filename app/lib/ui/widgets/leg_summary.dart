@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/walking_map.dart';
 import '../../domain/models/journey.dart';
 import '../../domain/vi_text.dart';
 import '../theme/app_colors.dart';
@@ -21,9 +22,9 @@ class LegSummary extends StatelessWidget {
     for (var i = 0; i < legs.length; i++) {
       final leg = legs[i];
       if (leg.isWalk) {
-        // Đi bộ khi đổi tàu đã có trong cảnh báo/Chi tiết; chỉ hiện đoạn đầu và cuối.
+        // Đi bộ khi đổi tàu đã có trong cảnh báo/Chi tiết; chỉ hiện đoạn đầu và cuối khi khác ga.
         final edge = i == 0 || i == legs.length - 1;
-        if (edge && leg.from.name != leg.to.name && leg.durationMin > 0) rows.add(_WalkRow(leg: leg));
+        if (edge && !isSameStationWalk(leg) && leg.durationMin > 0) rows.add(_WalkRow(leg: leg));
       } else {
         rows.add(_TransitBlock(leg: leg));
       }
@@ -204,7 +205,10 @@ class _WalkRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        WalkingMapButton(destination: leg.to),
+        WalkingMapButton(
+          origin: isWalkFromCurrentLocation(leg) ? null : leg.from,
+          destination: leg.to,
+        ),
       ],
     );
   }

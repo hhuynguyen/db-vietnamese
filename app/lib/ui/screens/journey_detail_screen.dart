@@ -236,7 +236,7 @@ class TransferRow extends StatelessWidget {
   }
 }
 
-/// Chặng đi bộ: đường nét đứt màu xám kèm nút mở bản đồ đi bộ 1 chạm.
+/// Chặng đi bộ: đường nét đứt màu xám; chỉ hiện nút bản đồ khi cần đi bộ giữa hai địa điểm khác nhau.
 class WalkRow extends StatelessWidget {
   const WalkRow({super.key, required this.leg, this.mapLauncher});
   final Leg leg;
@@ -246,11 +246,11 @@ class WalkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final dist = leg.distanceM != null && leg.distanceM! > 0 ? ' (${leg.distanceM} m)' : '';
-    final sameStation = leg.from.name == leg.to.name || leg.to.name.trim().isEmpty;
+    final sameStation = isSameStationWalk(leg);
     final prefix = sameStation
         ? 'Đi bộ ${durationText(leg.durationMin)}$dist '
         : 'Đi bộ ${durationText(leg.durationMin)}$dist đến ';
-    final target = sameStation ? 'sang đường ray khác' : leg.to.name.trim();
+    final target = sameStation ? 'sang cửa khác' : leg.to.name.trim();
     return TimelineRow(
       dashed: true,
       topColor: AppColors.outline,
@@ -283,8 +283,14 @@ class WalkRow extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          WalkingMapButton(destination: leg.to, launcher: mapLauncher),
+          if (!sameStation) ...[
+            const SizedBox(height: 10),
+            WalkingMapButton(
+              origin: isWalkFromCurrentLocation(leg) ? null : leg.from,
+              destination: leg.to,
+              launcher: mapLauncher,
+            ),
+          ],
         ],
       ),
     );
