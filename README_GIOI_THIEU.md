@@ -7,7 +7,7 @@
 ## Truy cập & Tải ứng dụng
 
 - **Bản Web:** [https://bahnvn.pages.dev](https://bahnvn.pages.dev)
-- **Bản Android (APK):** [https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/BahnVN-android.apk](https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/BahnVN-android.apk)
+- **Bản Android (APK):** [https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/app-release.apk](https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/app-release.apk)
 
 ---
 
