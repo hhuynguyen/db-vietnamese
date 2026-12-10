@@ -2,7 +2,14 @@
 
 Ứng dụng phi thương mại, mã nguồn mở. Hai tab: **Tra Tàu** và **Vé Của Tôi** (lưu ảnh vé / mã QR ngay trên máy).
 
-App Flutter (ưu tiên Android, sẵn sàng mở rộng iOS) 100% tiếng Việt, kèm thuật ngữ tiếng Đức để đối chiếu tại ga.
+## Trải nghiệm & Tải về
+
+- **Dùng trực tiếp trên web (không cần cài đặt):** [https://bahnvn.app](https://bahnvn.app)
+- **Tải ứng dụng Android (APK):**
+  - Trang phát hành (Releases): [https://github.com/hhuynguyen/db-vietnamese/releases/latest](https://github.com/hhuynguyen/db-vietnamese/releases/latest)
+  - Tải nhanh bản APK mới nhất: [app-release.apk](https://github.com/hhuynguyen/db-vietnamese/releases/latest/download/app-release.apk)
+
+App Flutter (ưu tiên Android & Web, sẵn sàng mở rộng iOS) 100% tiếng Việt, kèm thuật ngữ tiếng Đức để đối chiếu tại ga.
 Dữ liệu lấy thẳng từ [Transitous](https://transitous.org); backend proxy Node.js nhỏ gọn là tùy chọn.
 
 ```
