@@ -87,8 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (picked == null) return;
     var t = DateTime(day.year, day.month, day.day, picked.hour, picked.minute);
-    // Giờ đã qua trong hôm nay => dùng giờ hiện tại.
-    if (t.isBefore(now)) t = now;
     _search.setDepartureTime(t);
   }
 
@@ -111,9 +109,13 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: Listenable.merge([_search, widget.settings]),
       builder: (context, _) {
         final s = _search;
-        return ListView(
-          key: const Key('search-list'),
-          padding: EdgeInsets.fromLTRB(16, 16, 16, FloatingChromeInsets.bottomOf(context)),
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: s.canSearch || (s.from != null && s.to != null) ? s.refresh : () async {},
+          child: ListView(
+            key: const Key('search-list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, FloatingChromeInsets.bottomOf(context)),
           children: [
             SearchPanel(
               search: s,
@@ -156,6 +158,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             if (s.journeys.isNotEmpty && s.from != null && s.to != null) ...[
               Semantics(header: true, child: Text('${s.journeys.length} chuyến phù hợp', style: t.titleLarge)),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('load-earlier-button'),
+                onPressed: s.loadingEarlier ? null : s.loadEarlier,
+                icon: s.loadingEarlier
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3))
+                    : const Icon(Icons.expand_less, size: 26),
+                label: Text(s.loadingEarlier ? 'Đang tải…' : 'Xem các chuyến sớm hơn'),
+              ),
               const SizedBox(height: 12),
               if (s.journeys.length >= 2) ...[
                 JourneyComparisonChart(
@@ -191,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             SourceFooter(sourceText: s.lastResult?.sourceText, disclaimer: s.lastResult?.disclaimer),
           ],
+          ),
         );
       },
     );

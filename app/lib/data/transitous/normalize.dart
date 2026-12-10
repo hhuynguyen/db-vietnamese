@@ -257,6 +257,7 @@ Json normalizeLeg(Json leg, [Map<String, String> labels = defaultPlaceLabels]) {
     'cancelled': leg['cancelled'] == true || from['cancelled'] == true || to['cancelled'] == true,
     'stops': [for (final s in (leg['intermediateStops'] as List? ?? const [])) _stop(s as Json)],
     'alerts': alerts,
+    'occupancy': leg['occupancy'] ?? leg['occupancyStatus'] ?? leg['loadFactor'] ?? leg['crowding'],
   };
 }
 

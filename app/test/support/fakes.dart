@@ -22,7 +22,11 @@ class FakeRepo implements JourneyRepository {
   Set<TransitGroup> lastModes = const {};
   bool lastExcludeFlixBus = false;
   Station? lastFrom;
+  DateTime? lastTime;
+  String? lastCursor;
+  bool lastForceRefresh = false;
   int stationSearches = 0;
+  JourneyResult? nextResult;
 
   @override
   Future<List<Station>> searchStations(String query) async {
@@ -41,12 +45,16 @@ class FakeRepo implements JourneyRepository {
     String? cursor,
     Set<TransitGroup> modes = const {},
     bool excludeFlixBus = false,
+    bool forceRefresh = false,
   }) async {
     journeyCalls++;
     lastModes = modes;
     lastExcludeFlixBus = excludeFlixBus;
     lastFrom = from;
-    return JourneyResult.fromJson(loadFixture());
+    lastTime = time;
+    lastCursor = cursor;
+    lastForceRefresh = forceRefresh;
+    return nextResult ?? JourneyResult.fromJson(loadFixture());
   }
 }
 

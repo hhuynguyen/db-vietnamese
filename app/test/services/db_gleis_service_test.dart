@@ -390,6 +390,7 @@ class _StubJourneyRepo implements JourneyRepository {
     String? cursor,
     Set<TransitGroup> modes = const {},
     bool excludeFlixBus = false,
+    bool forceRefresh = false,
   }) async {
     return JourneyResult(
       journeys: _journeys,

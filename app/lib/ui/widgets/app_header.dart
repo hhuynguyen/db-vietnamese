@@ -15,10 +15,14 @@ class AppHeader extends StatelessWidget {
     super.key,
     required this.settings,
     required this.onInfo,
+    this.onRefresh,
+    this.refreshing = false,
     this.showApkDownload = kIsWeb,
   });
   final SettingsController settings;
   final VoidCallback onInfo;
+  final VoidCallback? onRefresh;
+  final bool refreshing;
   final bool showApkDownload;
 
   void _openMenu(BuildContext context) {
@@ -156,6 +160,41 @@ class AppHeader extends StatelessWidget {
                 ),
               ),
             ),
+            if (onRefresh != null) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Làm mới kết quả',
+                child: Semantics(
+                  button: true,
+                  label: 'Làm mới kết quả',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: AppColors.surfaceLow,
+                    shape: const CircleBorder(
+                      side: BorderSide(color: AppColors.divider, width: 0.8),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('home-reload-button'),
+                      onTap: refreshing ? null : onRefresh,
+                      child: SizedBox(
+                        width: Touch.min,
+                        height: Touch.min,
+                        child: Center(
+                          child: refreshing
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary),
+                                )
+                              : const Icon(Icons.refresh_rounded, size: 24, color: AppColors.primary),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(width: 8),
             Tooltip(
               message: 'Menu',

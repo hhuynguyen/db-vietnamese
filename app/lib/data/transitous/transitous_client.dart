@@ -47,12 +47,19 @@ class TransitousClient {
     return Uri.parse('$baseUrl$path').replace(queryParameters: Map.fromEntries(entries));
   }
 
-  Future<Map<String, dynamic>> getJson(String path, Map<String, String?> params, {bool longCache = false}) {
+  Future<Map<String, dynamic>> getJson(
+    String path,
+    Map<String, String?> params, {
+    bool longCache = false,
+    bool forceRefresh = false,
+  }) {
     final uri = buildUri(path, params);
     final key = uri.toString();
     final cache = longCache ? _longCache : _shortCache;
-    final hit = cache.get(key);
-    if (hit != null) return Future.value(hit);
+    if (!forceRefresh) {
+      final hit = cache.get(key);
+      if (hit != null) return Future.value(hit);
+    }
     // Bấm tìm hai lần liên tiếp: chỉ một yêu cầu tới Transitous.
     final running = _inFlight[key];
     if (running != null) return running;

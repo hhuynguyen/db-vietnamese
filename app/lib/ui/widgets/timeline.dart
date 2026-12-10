@@ -5,7 +5,37 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/walking_map.dart';
 import '../../domain/models/journey.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/line_style.dart';
+
+/// Giai đoạn tiến trình thực tế của một chặng tàu.
+enum LegProgressPhase { upcoming, inProgress, completed }
+
+/// Thời gian hiệu lực của một mốc giờ (ưu tiên giờ thực tế/dự kiến, fallback về giờ kế hoạch).
+DateTime? effectiveTimePoint(TimePoint tp) => (tp.actual ?? tp.planned)?.toUtc();
+
+/// Kết quả tính tỷ lệ hoàn thành theo thời gian thực cho một chặng.
+class LegProgress {
+  const LegProgress(this.phase, this.fraction);
+
+  final LegProgressPhase phase;
+  final double fraction;
+
+  static LegProgress compute(Leg leg, DateTime now) {
+    if (leg.cancelled) return const LegProgress(LegProgressPhase.upcoming, 0.0);
+    final dep = effectiveTimePoint(leg.from.time);
+    final arr = effectiveTimePoint(leg.to.time);
+    if (dep == null || arr == null || !arr.isAfter(dep)) {
+      return const LegProgress(LegProgressPhase.upcoming, 0.0);
+    }
+    final t = now.toUtc();
+    if (!t.isBefore(arr)) return const LegProgress(LegProgressPhase.completed, 1.0);
+    if (t.isBefore(dep)) return const LegProgress(LegProgressPhase.upcoming, 0.0);
+    final totalMs = arr.difference(dep).inMilliseconds;
+    final elapsedMs = t.difference(dep).inMilliseconds;
+    return LegProgress(LegProgressPhase.inProgress, (elapsedMs / totalMs).clamp(0.0, 1.0));
+  }
+}
 
 /// Kiểu điểm trên đường nối: ga lên tàu (vòng tròn), ga xuống (chấm đặc), trạm giữa (chấm nhỏ).
 enum RailNode { none, start, end, stop }
@@ -20,8 +50,14 @@ class TimelineRow extends StatelessWidget {
     required this.content,
     this.topColor,
     this.bottomColor,
+    this.nodeColor,
     this.node = RailNode.none,
     this.dashed = false,
+    this.topDotted = false,
+    this.bottomDotted = false,
+    this.progress,
+    this.progressColor,
+    this.showLiveDot = false,
     this.bottomGap = 14,
   });
 
@@ -30,8 +66,14 @@ class TimelineRow extends StatelessWidget {
   final Widget content;
   final Color? topColor;
   final Color? bottomColor;
+  final Color? nodeColor;
   final RailNode node;
   final bool dashed;
+  final bool topDotted;
+  final bool bottomDotted;
+  final double? progress;
+  final Color? progressColor;
+  final bool showLiveDot;
   final double bottomGap;
 
   static double timeWidth(BuildContext context) {
@@ -43,6 +85,7 @@ class TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // Điểm tròn nằm ngang dòng chữ đầu tiên.
     final nodeY = MediaQuery.textScalerOf(context).scale(20) * 1.3 / 2;
+    final startY = node == RailNode.none ? 0.0 : nodeY;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,14 +99,32 @@ class TimelineRow extends StatelessWidget {
           ),
           SizedBox(
             width: 36,
-            child: CustomPaint(
-              painter: _RailPainter(
-                topColor: topColor,
-                bottomColor: bottomColor,
-                node: node,
-                nodeY: nodeY,
-                dashed: dashed,
-              ),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                CustomPaint(
+                  painter: _RailPainter(
+                    topColor: topColor,
+                    bottomColor: bottomColor,
+                    nodeColor: nodeColor,
+                    node: node,
+                    nodeY: nodeY,
+                    topDotted: dashed || topDotted,
+                    bottomDotted: dashed || bottomDotted,
+                    progress: progress,
+                    progressColor: progressColor,
+                  ),
+                ),
+                if (showLiveDot && progress != null)
+                  Positioned.fill(
+                    child: _LivePulseDot(
+                      key: const Key('timeline-live-dot'),
+                      color: progressColor ?? AppColors.primary,
+                      startY: startY,
+                      progress: progress!,
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -79,35 +140,97 @@ class TimelineRow extends StatelessWidget {
 }
 
 class _RailPainter extends CustomPainter {
-  _RailPainter({this.topColor, this.bottomColor, required this.node, required this.nodeY, required this.dashed});
+  _RailPainter({
+    this.topColor,
+    this.bottomColor,
+    this.nodeColor,
+    required this.node,
+    required this.nodeY,
+    required this.topDotted,
+    required this.bottomDotted,
+    this.progress,
+    this.progressColor,
+  });
+
   final Color? topColor;
   final Color? bottomColor;
+  final Color? nodeColor;
   final RailNode node;
   final double nodeY;
-  final bool dashed;
+  final bool topDotted;
+  final bool bottomDotted;
+  final double? progress;
+  final Color? progressColor;
+
+  static const _dotRadius = 1.8;
+  static const _dotPitch = 8.0;
+  static const _edgeInset = 4.0;
+
+  void _paintDotted(Canvas canvas, double x, Color color, double start, double end, {required bool anchorFromEnd}) {
+    if (end < start) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    if (anchorFromEnd) {
+      for (var dy = end; dy >= start; dy -= _dotPitch) {
+        canvas.drawCircle(Offset(x, dy), _dotRadius, paint);
+      }
+    } else {
+      for (var dy = start; dy <= end; dy += _dotPitch) {
+        canvas.drawCircle(Offset(x, dy), _dotRadius, paint);
+      }
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final x = size.width / 2;
     final y = node == RailNode.none ? 0.0 : nodeY;
-    void seg(Color? c, double y1, double y2) {
-      if (c == null || y2 <= y1) return;
-      final p = Paint()
-        ..color = c
-        ..strokeWidth = dashed ? 3 : 6
-        ..strokeCap = StrokeCap.round;
-      if (!dashed) {
-        canvas.drawLine(Offset(x, y1), Offset(x, y2), p);
-        return;
-      }
-      for (var d = y1; d < y2; d += 10) {
-        canvas.drawLine(Offset(x, d), Offset(x, (d + 5).clamp(y1, y2)), p);
+    final nodeClearance = switch (node) {
+      RailNode.start || RailNode.end => 13.0,
+      RailNode.stop => 9.0,
+      RailNode.none => 0.0,
+    };
+
+    // Đoạn phía trên node
+    if (topColor != null && y > 0) {
+      if (topDotted) {
+        _paintDotted(canvas, x, topColor!, _edgeInset, y - nodeClearance, anchorFromEnd: false);
+      } else {
+        final p = Paint()
+          ..color = topColor!
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(x, 0), Offset(x, y), p);
       }
     }
 
-    seg(topColor, 0, y);
-    seg(bottomColor, y, size.height);
-    final c = bottomColor ?? topColor ?? AppColors.ink;
+    // Đoạn phía dưới node (hoặc toàn hàng khi node == RailNode.none)
+    if (bottomColor != null && size.height > y) {
+      if (bottomDotted) {
+        final start = y + (node == RailNode.none ? _edgeInset : nodeClearance);
+        _paintDotted(canvas, x, bottomColor!, start, size.height - _edgeInset, anchorFromEnd: true);
+      } else {
+        final basePaint = Paint()
+          ..color = bottomColor!
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(x, y), Offset(x, size.height), basePaint);
+
+        if (progress != null && progressColor != null) {
+          final splitY = y + (size.height - y) * progress!.clamp(0.0, 1.0);
+          if (splitY > y) {
+            final activePaint = Paint()
+              ..color = progressColor!
+              ..strokeWidth = 5
+              ..strokeCap = StrokeCap.round;
+            canvas.drawLine(Offset(x, y), Offset(x, splitY), activePaint);
+          }
+        }
+      }
+    }
+
+    final c = nodeColor ?? bottomColor ?? topColor ?? AppColors.ink;
     switch (node) {
       case RailNode.start:
         canvas.drawCircle(Offset(x, y), 9, Paint()..color = AppColors.surface);
@@ -134,9 +257,188 @@ class _RailPainter extends CustomPainter {
   bool shouldRepaint(_RailPainter old) =>
       old.topColor != topColor ||
       old.bottomColor != bottomColor ||
+      old.nodeColor != nodeColor ||
       old.node != node ||
       old.nodeY != nodeY ||
-      old.dashed != dashed;
+      old.topDotted != topDotted ||
+      old.bottomDotted != bottomDotted ||
+      old.progress != progress ||
+      old.progressColor != progressColor;
+}
+
+class _LivePulseDot extends StatefulWidget {
+  const _LivePulseDot({
+    super.key,
+    required this.color,
+    required this.startY,
+    required this.progress,
+  });
+
+  final Color color;
+  final double startY;
+  final double progress;
+
+  @override
+  State<_LivePulseDot> createState() => _LivePulseDotState();
+}
+
+class _LivePulseDotState extends State<_LivePulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
+  bool _reducedMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disable = MediaQuery.disableAnimationsOf(context);
+    if (disable == _reducedMotion && (_controller.isAnimating || disable)) return;
+    _reducedMotion = disable;
+    if (_reducedMotion) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _PulseDotPainter(
+        animation: _controller,
+        color: widget.color,
+        startY: widget.startY,
+        progress: widget.progress,
+        animate: !_reducedMotion,
+      ),
+    );
+  }
+}
+
+class _PulseDotPainter extends CustomPainter {
+  _PulseDotPainter({
+    required this.animation,
+    required this.color,
+    required this.startY,
+    required this.progress,
+    required this.animate,
+  }) : super(repaint: animate ? animation : null);
+
+  final Animation<double> animation;
+  final Color color;
+  final double startY;
+  final double progress;
+  final bool animate;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    final y = startY + (size.height - startY) * progress.clamp(0.0, 1.0);
+    if (animate) {
+      final v = animation.value;
+      canvas.drawCircle(
+        Offset(x, y),
+        7.0 + 6.0 * v,
+        Paint()..color = color.withValues(alpha: 0.28 * (1.0 - v)),
+      );
+    }
+    canvas.drawCircle(Offset(x, y), 6.5, Paint()..color = AppColors.surface);
+    canvas.drawCircle(Offset(x, y), 4.5, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PulseDotPainter old) =>
+      old.color != color || old.startY != startY || old.progress != progress || old.animate != animate;
+}
+
+/// Vẽ chuỗi chấm tròn bước đều tuyệt đối cho toàn bộ khối đổi tàu / đi bộ,
+/// tách biệt khỏi nội dung text bên phải để không bao giờ bị hở hay lệch nhịp.
+class UniformDottedRailPainter extends CustomPainter {
+  const UniformDottedRailPainter({required this.color});
+
+  final Color color;
+
+  static const dotRadius = 1.8;
+  static const dotPitch = 8.0;
+  static const edgeInset = 4.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final x = size.width / 2;
+    const start = edgeInset;
+    final end = size.height - edgeInset;
+    if (end < start) return;
+    final span = end - start;
+    final count = (span / dotPitch).floor() + 1;
+    final total = (count - 1) * dotPitch;
+    final firstY = start + (span - total) / 2;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    for (var i = 0; i < count; i++) {
+      canvas.drawCircle(Offset(x, firstY + i * dotPitch), dotRadius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(UniformDottedRailPainter old) => old.color != color;
+}
+
+/// Nhãn hiển thị độ đông dự kiến (Auslastung) bằng tiếng Việt gọn nhẹ, tương phản cao.
+class OccupancyBadge extends StatelessWidget {
+  const OccupancyBadge({super.key, required this.level, this.compact = false});
+
+  final OccupancyLevel level;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final (String label, IconData icon, Color fg, Color bg) = switch (level) {
+      OccupancyLevel.low => ('Ít khách', Icons.person_outline_rounded, AppColors.ok, AppColors.okSoft),
+      OccupancyLevel.medium => ('Vừa phải', Icons.group_outlined, AppColors.primary, AppColors.primarySoft),
+      OccupancyLevel.high => ('Đông khách', Icons.groups_outlined, AppColors.change, AppColors.changeSoft),
+      OccupancyLevel.veryHigh => ('Rất đông', Icons.groups_rounded, AppColors.danger, AppColors.dangerSoft),
+    };
+    final t = Theme.of(context).textTheme;
+    return Semantics(
+      label: 'Độ đông dự kiến: $label',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: compact ? 3 : 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: fg.withValues(alpha: 0.22), width: 0.8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: compact ? 15 : 17, color: fg),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                style: (compact ? t.labelSmall : t.labelMedium)?.copyWith(
+                  color: fg,
+                  letterSpacing: 0.1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Giờ trên dòng thời gian: giờ thực tế đậm (đỏ nếu trễ), giờ theo lịch gạch ngang bên dưới.

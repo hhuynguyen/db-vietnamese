@@ -41,6 +41,8 @@ class JourneyCard extends StatelessWidget {
         !(j.status == JourneyStatus.delayed && (j.departure.isDelayed || j.arrival.isDelayed));
     final showTopTrackChange = first != null && first.from.trackChanged && !trackInline;
     final transferShort = j.transfersCount == 0 ? 'Đi thẳng' : '${j.transfersCount} đổi tàu';
+    final phase = journeyRunPhase(j, now ?? DateTime.now());
+    final occupancy = cancelled ? null : estimateJourneyOccupancy(j);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -75,7 +77,22 @@ class JourneyCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (showStatus) _statusChip(j),
+                        if (!cancelled && phase == JourneyRunPhase.inProgress)
+                          const StatusChip(
+                            plain: true,
+                            tone: ChipTone.ok,
+                            icon: Icons.directions_transit_rounded,
+                            text: 'Đang chạy',
+                          )
+                        else if (!cancelled && phase == JourneyRunPhase.completed)
+                          const StatusChip(
+                            plain: true,
+                            tone: ChipTone.neutral,
+                            icon: Icons.check_circle_outline,
+                            text: 'Đã đến nơi',
+                          ),
                         if (dateLabel != null) JourneyDateBadge(label: dateLabel),
+                        if (occupancy != null) OccupancyBadge(level: occupancy, compact: true),
                         if (showTopTrackChange)
                           StatusChip(
                             plain: true,

@@ -14,6 +14,7 @@ abstract class JourneyRepository {
     String? cursor,
     Set<TransitGroup> modes = const {},
     bool excludeFlixBus = true,
+    bool forceRefresh = false,
   });
 }
 
@@ -36,31 +37,36 @@ class ProxyJourneyRepository implements JourneyRepository {
     String? cursor,
     Set<TransitGroup> modes = const {},
     bool excludeFlixBus = true,
+    bool forceRefresh = false,
   }) async {
-    final body = await _api.getJson('/api/journeys', {
-      'from': from.id,
-      'fromLat': from.lat?.toString(),
-      'fromLon': from.lon?.toString(),
-      'to': to.id,
-      'toLat': to.lat?.toString(),
-      'toLon': to.lon?.toString(),
-      // Tên chỉ để proxy hiển thị thay cho "START"/"END" của điểm tọa độ; không gửi tới Transitous.
-      'fromName': from.isMyLocation ? from.name : null,
-      'toName': to.isMyLocation ? to.name : null,
-      // Làm tròn tới phút để các lần tra liên tiếp trùng khóa bộ nhớ đệm.
-      'time': time == null
-          ? null
-          : DateTime.utc(
-              time.toUtc().year,
-              time.toUtc().month,
-              time.toUtc().day,
-              time.toUtc().hour,
-              time.toUtc().minute,
-            ).toIso8601String(),
-      'cursor': cursor,
-      'modes': TransitGroup.toQuery(modes),
-      'noFlixBus': excludeFlixBus ? '1' : null,
-    });
+    final body = await _api.getJson(
+      '/api/journeys',
+      {
+        'from': from.id,
+        'fromLat': from.lat?.toString(),
+        'fromLon': from.lon?.toString(),
+        'to': to.id,
+        'toLat': to.lat?.toString(),
+        'toLon': to.lon?.toString(),
+        // Tên chỉ để proxy hiển thị thay cho "START"/"END" của điểm tọa độ; không gửi tới Transitous.
+        'fromName': from.isMyLocation ? from.name : null,
+        'toName': to.isMyLocation ? to.name : null,
+        // Làm tròn tới phút để các lần tra liên tiếp trùng khóa bộ nhớ đệm.
+        'time': time == null
+            ? null
+            : DateTime.utc(
+                time.toUtc().year,
+                time.toUtc().month,
+                time.toUtc().day,
+                time.toUtc().hour,
+                time.toUtc().minute,
+              ).toIso8601String(),
+        'cursor': cursor,
+        'modes': TransitGroup.toQuery(modes),
+        'noFlixBus': excludeFlixBus ? '1' : null,
+      },
+      forceRefresh: forceRefresh,
+    );
     return JourneyResult.fromJson(body);
   }
 }

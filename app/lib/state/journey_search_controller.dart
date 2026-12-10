@@ -156,7 +156,12 @@ class JourneySearchController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> search() async {
+  Future<void> refresh() async {
+    if (from == null || to == null) return;
+    await search(forceRefresh: true);
+  }
+
+  Future<void> search({bool forceRefresh = false}) async {
     final f = from, t = to;
     if (f == null || t == null) {
       error = 'Bác/Cô/Chú vui lòng chọn cả ga đi và ga đến.';
@@ -183,6 +188,7 @@ class JourneySearchController extends ChangeNotifier {
         time: departureTime,
         modes: modes,
         excludeFlixBus: excludeFlixBus,
+        forceRefresh: forceRefresh,
       );
       lastResult = res;
       journeys = res.journeys.where((j) => _matchesFilters(j, modes: modes, excludeFlixBus: excludeFlixBus)).toList();
@@ -204,9 +210,57 @@ class JourneySearchController extends ChangeNotifier {
     }
   }
 
-  /// "Chuyến muộn hơn" / "Chuyến sớm hơn" (dùng con trỏ trang của Transitous).
+  /// "Chuyến muộn hơn" / "Chuyến sớm hơn" (dùng con trỏ trang của Transitous hoặc lùi mốc giờ).
   Future<void> loadLater() => _page(later: true);
-  Future<void> loadEarlier() => _page(later: false);
+
+  Future<void> loadEarlier() async {
+    if (lastResult?.earlierCursor != null) {
+      await _page(later: false);
+      return;
+    }
+    if (from == null || to == null || journeys.isEmpty || loadingMore || loadingEarlier) return;
+    DateTime? earliest;
+    for (final j in journeys) {
+      final dt = j.departure.actual ?? j.departure.planned;
+      if (dt != null && (earliest == null || dt.isBefore(earliest))) earliest = dt;
+    }
+    if (earliest == null) return;
+    final gen = ++_generation;
+    loadingEarlier = true;
+    notifyListeners();
+    try {
+      final res = await _repo.findJourneys(
+        from: from!,
+        to: to!,
+        time: earliest.subtract(const Duration(minutes: 45)),
+        modes: modes,
+        excludeFlixBus: excludeFlixBus,
+      );
+      final known = journeys.map((j) => j.id).toSet();
+      final fresh = res.journeys
+          .where((j) => !known.contains(j.id) && _matchesFilters(j, modes: modes, excludeFlixBus: excludeFlixBus))
+          .toList();
+      if (fresh.isNotEmpty) {
+        journeys = [...fresh, ...journeys];
+        lastResult = JourneyResult(
+          journeys: journeys,
+          sourceText: res.sourceText,
+          disclaimer: res.disclaimer,
+          fetchedAt: res.fetchedAt,
+          laterCursor: lastResult?.laterCursor,
+          earlierCursor: res.earlierCursor,
+        );
+        unawaited(_enrichJourneys(gen));
+      }
+    } on AppException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = _unexpected;
+    } finally {
+      loadingEarlier = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> _page({required bool later}) async {
     final cursor = later ? lastResult?.laterCursor : lastResult?.earlierCursor;

@@ -1,6 +1,8 @@
 /// Mô hình lộ trình đã được proxy chuẩn hóa (xem proxy/src/normalize.js).
 library;
 
+import '../../data/transitous/berlin_time.dart';
+
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 
 /// Một mốc giờ: giờ theo lịch (planned) và giờ thực tế/dự báo (actual).
@@ -115,6 +117,93 @@ class StopPoint {
 
 enum LegKind { transit, walk }
 
+/// Mức độ đông dự kiến của chặng / chuyến tàu (Auslastung).
+enum OccupancyLevel {
+  low,
+  medium,
+  high,
+  veryHigh;
+
+  static OccupancyLevel? fromJson(Object? raw) {
+    if (raw is! String) return null;
+    switch (raw.trim().toLowerCase()) {
+      case 'low':
+      case 'empty':
+      case 'many_seats_available':
+      case 'few_passengers':
+        return OccupancyLevel.low;
+      case 'medium':
+      case 'moderate':
+      case 'few_seats_available':
+        return OccupancyLevel.medium;
+      case 'high':
+      case 'crowded':
+      case 'standing_room_only':
+      case 'crushed_standing_room_only':
+        return OccupancyLevel.high;
+      case 'veryhigh':
+      case 'very_high':
+      case 'full':
+      case 'not_accepting_passengers':
+        return OccupancyLevel.veryHigh;
+      default:
+        return null;
+    }
+  }
+}
+
+/// Trạng thái chạy thực tế của toàn bộ chuyến đi so với thời điểm hiện tại.
+enum JourneyRunPhase { upcoming, inProgress, completed }
+
+/// Ước lượng mức độ đông dự kiến cho một chặng (ưu tiên dữ liệu API nếu có).
+OccupancyLevel estimateLegOccupancy(Leg leg) {
+  if (leg.occupancy != null) return leg.occupancy!;
+  final dep = leg.from.time.actual ?? leg.from.time.planned;
+  if (dep == null) return OccupancyLevel.medium;
+  final b = toBerlin(dep);
+  final h = b.hour;
+  final wd = b.weekday; // 1=Mon .. 7=Sun
+  if (h >= 21 || h < 6) return OccupancyLevel.low;
+  if (leg.isFastTrain) {
+    if ((wd == DateTime.friday && h >= 14 && h <= 19) || (wd == DateTime.sunday && h >= 15 && h <= 20)) {
+      return OccupancyLevel.veryHigh;
+    }
+    if ((wd == DateTime.monday && h >= 7 && h <= 10) ||
+        ((wd == DateTime.thursday || wd == DateTime.friday) && h >= 12 && h <= 14)) {
+      return OccupancyLevel.high;
+    }
+  }
+  if (wd <= DateTime.friday && ((h >= 7 && h <= 8) || (h >= 16 && h <= 18))) {
+    return OccupancyLevel.high;
+  }
+  if ((h >= 9 && h <= 15) || (h >= 19 && h <= 20) || wd >= DateTime.saturday) {
+    return OccupancyLevel.medium;
+  }
+  return OccupancyLevel.low;
+}
+
+/// Mức độ đông dự kiến cao nhất trong các chặng phương tiện của chuyến đi.
+OccupancyLevel? estimateJourneyOccupancy(Journey journey) {
+  OccupancyLevel? worst;
+  for (final leg in journey.transitLegs) {
+    final est = estimateLegOccupancy(leg);
+    if (worst == null || est.index > worst.index) worst = est;
+  }
+  return worst;
+}
+
+/// Xác định chuyến đi sắp chạy, đang chạy hay đã kết thúc theo thời điểm [now].
+JourneyRunPhase journeyRunPhase(Journey j, DateTime now) {
+  if (j.status == JourneyStatus.cancelled) return JourneyRunPhase.upcoming;
+  final dep = (j.departure.actual ?? j.departure.planned)?.toUtc();
+  final arr = (j.arrival.actual ?? j.arrival.planned)?.toUtc();
+  if (dep == null || arr == null || !arr.isAfter(dep)) return JourneyRunPhase.upcoming;
+  final t = now.toUtc();
+  if (!t.isBefore(arr)) return JourneyRunPhase.completed;
+  if (!t.isBefore(dep)) return JourneyRunPhase.inProgress;
+  return JourneyRunPhase.upcoming;
+}
+
 class Leg {
   const Leg({
     required this.kind,
@@ -133,6 +222,7 @@ class Leg {
     this.stops = const [],
     this.alerts = const [],
     this.distanceM,
+    this.occupancy,
   });
 
   final LegKind kind;
@@ -153,6 +243,7 @@ class Leg {
   final List<StopPoint> stops;
   final List<String> alerts;
   final int? distanceM;
+  final OccupancyLevel? occupancy;
 
   bool get isWalk => kind == LegKind.walk;
   String? get fromStationEva => from.evaNumber;
@@ -175,6 +266,7 @@ class Leg {
     stops: stops,
     alerts: alerts,
     distanceM: distanceM,
+    occupancy: occupancy,
   );
 
   static final _fastLinePattern = RegExp(r'^(ICE|IC|EC|ECE|TGV|RJ|RJX|NJ|FLX|EST)\b', caseSensitive: false);
@@ -251,6 +343,7 @@ class Leg {
     ],
     alerts: [for (final a in (j['alerts'] as List? ?? const [])) a.toString()],
     distanceM: (j['distanceM'] as num?)?.toInt(),
+    occupancy: OccupancyLevel.fromJson(j['occupancy']),
   );
 }
 

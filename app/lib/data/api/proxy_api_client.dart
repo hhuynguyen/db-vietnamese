@@ -65,15 +65,21 @@ class ProxyApiClient {
   final String baseUrl;
   final Duration timeout;
 
-  Future<Map<String, dynamic>> getJson(String path, Map<String, String?> query) async {
+  Future<Map<String, dynamic>> getJson(
+    String path,
+    Map<String, String?> query, {
+    bool forceRefresh = false,
+  }) async {
     final params = Map.fromEntries(
       query.entries.where((e) => e.value != null && e.value!.isNotEmpty).map((e) => MapEntry(e.key, e.value!)).toList()
         ..sort((a, b) => a.key.compareTo(b.key)),
     );
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: params);
     final key = uri.toString();
-    final cached = _cache.get(key);
-    if (cached != null) return cached;
+    if (!forceRefresh) {
+      final cached = _cache.get(key);
+      if (cached != null) return cached;
+    }
 
     http.Response res;
     try {

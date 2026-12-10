@@ -188,7 +188,17 @@ class _MainShellState extends State<MainShell> {
             bottom: false,
             child: Column(
               children: [
-                AppHeader(settings: widget.settings, onInfo: _openInfo),
+                ListenableBuilder(
+                  listenable: widget.search,
+                  builder: (context, _) => AppHeader(
+                    settings: widget.settings,
+                    onInfo: _openInfo,
+                    refreshing: widget.search.loading,
+                    onRefresh: _tab == 0 && widget.search.from != null && widget.search.to != null
+                        ? widget.search.refresh
+                        : null,
+                  ),
+                ),
                 Expanded(
                   child: NotificationListener<ScrollNotification>(
                     onNotification: _handleScroll,

@@ -70,6 +70,7 @@ class TransitousJourneyRepository implements JourneyRepository {
     String? cursor,
     Set<TransitGroup> modes = const {},
     bool excludeFlixBus = true,
+    bool forceRefresh = false,
   }) async {
     final fromCoord = _coords(from), toCoord = _coords(to);
     final fromPlace = from.id ?? fromCoord;
@@ -90,11 +91,11 @@ class TransitousJourneyRepository implements JourneyRepository {
 
     final raw = await _guard(() async {
       try {
-        return await _client.getJson('/v5/plan', params(fromPlace, toPlace, cursor));
+        return await _client.getJson('/v5/plan', params(fromPlace, toPlace, cursor), forceRefresh: forceRefresh);
       } on TransitousException catch (e) {
         // Mã ga có thể đổi theo năm dữ liệu: thử lại bằng tọa độ nếu có.
         if (e.kind != 'badRequest' || (fromCoord == null && toCoord == null)) rethrow;
-        return _client.getJson('/v5/plan', params(fromCoord ?? fromPlace, toCoord ?? toPlace, null));
+        return _client.getJson('/v5/plan', params(fromCoord ?? fromPlace, toCoord ?? toPlace, null), forceRefresh: forceRefresh);
       }
     });
     final plan = normalizePlan(
