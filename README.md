@@ -181,7 +181,7 @@ Kiểm thử thủ công trên điện thoại (nên làm ngoài trời):
 8. Chế độ DEMO: thẻ đầu có "Trễ 12 phút (Verspätung)", "Đổi đường ray: 7 thay vì 4 (Gleiswechsel)",
    khung vàng "Chuyển tàu gấp…" và nút "Tìm lộ trình thay thế"; thẻ thứ hai là "Hủy chuyến (Zugausfall)".
 
-## 5. Thiết kế cho người U60
+## 5. Thiết kế cho người lớn tuổi
 
 - Chữ gốc 18sp (giờ tàu 34sp); A-/A+/A++ = ×1,0 / ×1,25 / ×1,5, nhân với cỡ chữ hệ thống, tối đa ×2,2.
 - Nút chính cao 56–64dp, nút phụ ≥ 48dp, khoảng cách ≥ 12dp. Không có thao tác vuốt ẩn; mọi thứ là nút có chữ.
